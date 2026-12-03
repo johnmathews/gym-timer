@@ -36,7 +36,7 @@ The full-screen background color provides an unmistakable visual signal of the c
 
 ## Typography
 
-- Time displays (countdown, total time, config card values) use `"Bebas Neue", sans-serif` — a tall, condensed, heavy font loaded from Google Fonts
+- Time displays (countdown, total time, config card values) use `"Bebas Neue", sans-serif` — a tall, condensed, heavy font served from the app itself (`static/fonts/`, linked in `src/app.html`), so the page makes no request to a font host
 - `font-variant-numeric: tabular-nums` ensures digits don't shift as the countdown changes
 - Base countdown size: `min(30vw, 35vh)`
 - Desktop countdown size: `min(20vw, 40vh)` — larger since there's more empty space

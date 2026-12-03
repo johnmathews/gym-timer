@@ -45,6 +45,15 @@ npm run test:e2e
 npm test
 ```
 
+`tests/hardening.test.ts` checks that the page makes no request outside its own origin and runs under its Content-Security-Policy. By default it runs against `vite preview` and adds the header from `nginx.conf` itself. To run it against the built image and real nginx:
+
+```sh
+docker build -t gym-timer .
+docker run -d --rm --name timer-check -p 8099:80 gym-timer
+TIMER_IMAGE_URL=http://localhost:8099 npx playwright test tests/hardening.test.ts
+docker stop timer-check
+```
+
 E2e tests import `test` and `expect` from `tests/fixtures.ts`, whose `page.goto` and `page.reload` wait until the prerendered page has hydrated. Clicking earlier is silently lost, which is what made the suite flaky (#17).
 
 ## Documentation
@@ -59,6 +68,19 @@ E2e tests import `test` and `expect` from `tests/fixtures.ts`, whose `page.goto`
 ## Presets
 
 Workout presets (name, work, rest, reps) are created in the app and stored on the device in `localStorage`, so each browser or home-screen install keeps its own list. The app ships with none. See [docs/presets.md](docs/presets.md).
+
+## Security headers
+
+The page loads nothing from other sites: Bebas Neue is served from `static/fonts/` (SIL Open Font License, `static/fonts/OFL.txt`). Its Content-Security-Policy comes in two parts, and a browser applies both:
+
+- `svelte.config.js` (`kit.csp`, hash mode) writes a `<meta>` policy into each page at build time, holding the hash of SvelteKit's inline bootstrap script. Any other inline script is refused.
+- `nginx.conf` sends the rest as a header: everything from the app's own origin, no plugins, no framing (`frame-ancestors 'none'`, which a `<meta>` policy cannot carry). Its `script-src` allows inline script, so only the page's hash decides which inline script runs.
+
+nginx shows no version (`server_tokens off`), and the base image's `/50x.html` answers 404.
+
+## Public demo
+
+The production deployment at `https://timer.itsa-pizza.com` is public: anyone can use it without signing in. It has no accounts or server-side data; presets and volume stay in the visitor's own browser.
 
 ## Deployment
 
