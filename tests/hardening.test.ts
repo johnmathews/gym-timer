@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { type Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 /**
@@ -55,7 +56,9 @@ test("the page carries the bootstrap script's hash, not 'unsafe-inline'", async 
   expect(meta).not.toContain("'unsafe-inline'");
 });
 
-test("runs under nginx's CSP with no violation or error", async ({ page }) => {
+/** Serve the page under nginx's CSP (added from nginx.conf on `vite preview`, nginx's own on the
+ * image), and collect every CSP violation and console error from then on. */
+async function underCsp(page: Page): Promise<() => Promise<string[]>> {
   const csp = nginxCsp();
   if (imageUrl) {
     const response = await page.request.get("/");
@@ -81,16 +84,30 @@ test("runs under nginx's CSP with no violation or error", async ({ page }) => {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
+  return async () => [
+    ...(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations)),
+    ...errors,
+  ];
+}
+
+test("runs under nginx's CSP with no violation or error", async ({ page }) => {
+  const problems = await underCsp(page);
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
   // Hydrated (the fixture waited for it) and interactive: a click opens the picker.
   await page.getByTestId("config-card-work").click();
   await expect(page.getByTestId("ruler-picker")).toBeVisible();
-  const violations = await page.evaluate(
-    () => (window as unknown as { __violations: string[] }).__violations,
-  );
-  expect(violations).toEqual([]);
-  expect(errors).toEqual([]);
+  expect(await problems()).toEqual([]);
+});
+
+test("starting a workout unlocks audio under the CSP", async ({ page }) => {
+  // Start plays a silent data: WAV through an <audio> element to unlock iOS audio
+  // (resumeAudioContext in src/lib/timer.ts); media-src must admit it.
+  const problems = await underCsp(page);
+  await page.goto("/");
+  await page.getByTestId("play-button").click();
+  await page.waitForTimeout(500);
+  expect(await problems()).toEqual([]);
 });
 
 test("an inline script the build did not hash does not run", async ({ page }) => {
@@ -121,6 +138,7 @@ test("the header holds what a meta CSP cannot, and leaves inline script to the p
       .map(([name, ...values]) => [name, values] as const),
   );
   expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
+  expect(directives.get("media-src")).toEqual(["'self'", "data:"]);
   // A header script-src without 'unsafe-inline' would block the bootstrap whatever the page's
   // hash says, since a script must pass both policies.
   expect(directives.get("script-src")).toContain("'unsafe-inline'");
