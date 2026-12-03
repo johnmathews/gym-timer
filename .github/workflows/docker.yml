@@ -14,7 +14,8 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # 24.04: Playwright 1.58 has no browser builds for ubuntu-latest (26.04); drop once Playwright is upgraded.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -45,7 +46,7 @@ jobs:
     # (What's Up Docker), so a red commit must never reach the registry. PRs do not publish.
     needs: test
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
