@@ -11,7 +11,8 @@ const config = {
     csp: {
       mode: "hash",
       directives: {
-        "script-src": ["self"],
+        // Cloudflare Web Analytics: the edge injects its beacon script from this origin.
+        "script-src": ["self", "https://static.cloudflareinsights.com"],
       },
     },
   },

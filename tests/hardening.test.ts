@@ -130,6 +130,33 @@ test("an inline script the build did not hash does not run", async ({ page }) =>
   expect(await page.evaluate(() => "__tampered" in window)).toBe(false);
 });
 
+test("Cloudflare Web Analytics' beacon, injected at the edge, runs under both policies", async ({
+  page,
+}) => {
+  // Cloudflare's edge adds <script defer src="https://static.cloudflareinsights.com/beacon.min.js">
+  // to the page; it must pass the header's script-src and the page's own. The beacon is stubbed,
+  // so no request leaves the machine. Playwright tries the route added last first.
+  const beacon = "https://static.cloudflareinsights.com/beacon.min.js";
+  const problems = await underCsp(page);
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    const headers = { ...response.headers() };
+    if (!imageUrl) headers["content-security-policy"] = nginxCsp();
+    const body = (await response.text()).replace(
+      "</body>",
+      `<script defer src="${beacon}"></script></body>`,
+    );
+    await route.fulfill({ response, headers, body });
+  });
+  await page.route(beacon, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "window.__beacon = true;" }),
+  );
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => "__beacon" in window)).toBe(true);
+  expect(await problems()).toEqual([]);
+});
+
 test("the header holds what a meta CSP cannot, and leaves inline script to the page's hash", () => {
   const directives = new Map(
     nginxCsp()
@@ -142,6 +169,7 @@ test("the header holds what a meta CSP cannot, and leaves inline script to the p
   // A header script-src without 'unsafe-inline' would block the bootstrap whatever the page's
   // hash says, since a script must pass both policies.
   expect(directives.get("script-src")).toContain("'unsafe-inline'");
+  expect(directives.get("script-src")).toContain("https://static.cloudflareinsights.com");
 });
 
 test("error pages name no server version", async ({ page }) => {

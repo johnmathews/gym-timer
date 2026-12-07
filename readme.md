@@ -75,6 +75,7 @@ The page loads nothing from other sites: Bebas Neue is served from `static/fonts
 
 - `svelte.config.js` (`kit.csp`, hash mode) writes a `<meta>` policy into each page at build time, holding the hash of SvelteKit's inline bootstrap script. Any other inline script is refused.
 - `nginx.conf` sends the rest as a header: everything from the app's own origin (plus `data:` images and audio: Start plays a silent `data:` WAV to unlock audio on iOS), no plugins, no framing (`frame-ancestors 'none'`, which a `<meta>` policy cannot carry). Its `script-src` allows inline script, so only the page's hash decides which inline script runs.
+The one exception is Cloudflare Web Analytics: Cloudflare's edge injects its beacon script from `https://static.cloudflareinsights.com` into the page, so both policies' `script-src` admit that origin. The beacon reports to this origin's `/cdn-cgi/rum`, which `default-src 'self'` covers.
 
 nginx shows no version (`server_tokens off`), and the base image's `/50x.html` answers 404.
 
