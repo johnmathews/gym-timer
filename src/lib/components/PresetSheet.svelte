@@ -62,6 +62,35 @@
   node.select();
  }
 
+ // iOS Safari does not shrink the layout viewport when the on-screen keyboard opens: it
+ // overlays the bottom of the page and shrinks only the visual viewport. A sheet fixed to the
+ // full screen would leave the name field behind the keyboard, so pin the sheet to the visual
+ // viewport, the part of the screen the keyboard leaves visible. When the visible area
+ // shrinks, the focused field is scrolled into view inside the panel, which scrolls when it
+ // is taller than that area.
+ function fitVisualViewport(node: HTMLElement) {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const fit = () => {
+   node.style.top = `${viewport.offsetTop}px`;
+   node.style.height = `${viewport.height}px`;
+  };
+  const fitAndReveal = () => {
+   fit();
+   const focused = document.activeElement;
+   if (focused instanceof HTMLElement && node.contains(focused)) focused.scrollIntoView({ block: "nearest" });
+  };
+  fit();
+  viewport.addEventListener("resize", fitAndReveal);
+  viewport.addEventListener("scroll", fit);
+  return {
+   destroy() {
+    viewport.removeEventListener("resize", fitAndReveal);
+    viewport.removeEventListener("scroll", fit);
+   },
+  };
+ }
+
  // Move focus into the sheet: the name field in the name view, otherwise the first action
  function focusFirstControl(node: HTMLElement) {
   node.querySelector<HTMLElement>("input, button.item")?.focus();
@@ -75,7 +104,7 @@
  }
 </script>
 
-<div class="sheet-root" id="preset-sheet" data-testid="preset-sheet">
+<div class="sheet-root" id="preset-sheet" data-testid="preset-sheet" use:fitVisualViewport>
  <button class="backdrop" aria-label="Close preset menu" tabindex="-1" onclick={onclose}></button>
  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="preset-sheet-title" use:focusFirstControl>
   {#if view === "actions"}
@@ -145,9 +174,13 @@
 </div>
 
 <style>
+ /* top and height follow the visual viewport (see fitVisualViewport) */
  .sheet-root {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -171,6 +204,9 @@
   gap: 8px;
   width: 100%;
   max-width: 500px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px 20px max(20px, env(safe-area-inset-bottom));
   border: 1px solid #333;
   border-radius: 16px 16px 0 0;

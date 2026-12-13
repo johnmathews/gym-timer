@@ -244,6 +244,12 @@
   timer.reset();
  }
 
+ // Run the same workout again from the start (the R shortcut does the same)
+ function handleRepeat() {
+  handleReset();
+  handleStart();
+ }
+
  // Preset cycling. The active preset is tracked by id, not position, so
  // reordering or removing other presets never changes which one is active.
  function applyPreset(preset: Preset) {
@@ -538,8 +544,7 @@
   // R to restart current workout (does nothing from home screen)
   if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey && !e.altKey && (isActive || isFinished)) {
    e.preventDefault();
-   handleReset();
-   handleStart();
+   handleRepeat();
    return;
   }
 
@@ -742,24 +747,24 @@
    </div>
 
    <div class="controls">
-    {#if isPaused}
-     <!-- Reset, Play, Close buttons -->
-     <button class="icon-btn small-btn" data-testid="reset-button" onclick={handleReset} aria-label="Reset">
+    {#if isPaused || isFinished}
+     <button class="icon-btn small-btn" data-testid="home-button" onclick={handleReset} aria-label="Home">
       <svg viewBox="0 0 50 50" aria-hidden="true">
-       <circle cx="25" cy="25" r="23" fill="none" stroke="#FFBA08" stroke-width="2.5" />
-       <path d="M17 25a9 9 0 1 1 2.5 6.5" fill="none" stroke="#FFBA08" stroke-width="2.5" stroke-linecap="round" />
+       <circle cx="25" cy="25" r="23" fill="none" stroke="currentColor" stroke-width="2.5" />
+       <line x1="34" y1="25" x2="16" y2="25" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
        <polyline
-        points="17,21 17,26 22,26"
+        points="23,18 16,25 23,32"
         fill="none"
-        stroke="#FFBA08"
+        stroke="currentColor"
         stroke-width="2.5"
         stroke-linecap="round"
         stroke-linejoin="round"
        />
       </svg>
      </button>
-    {:else if isFinished}
-     <button class="icon-btn small-btn finished-btn" data-testid="reset-button" onclick={handleReset} aria-label="Reset">
+    {/if}
+    {#if isFinished}
+     <button class="icon-btn small-btn" data-testid="repeat-button" onclick={handleRepeat} aria-label="Repeat workout">
       <svg viewBox="0 0 50 50" aria-hidden="true">
        <circle cx="25" cy="25" r="23" fill="none" stroke="currentColor" stroke-width="2.5" />
        <path d="M17 25a9 9 0 1 1 2.5 6.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
@@ -918,7 +923,7 @@
  }
 
  .app.finished :global(.time),
- .app.finished .finished-btn {
+ .app.finished .controls {
   color: #fff;
  }
 
@@ -1005,6 +1010,10 @@
 
  .app.paused .skip-btn {
   color: rgba(255, 255, 255, 0.4);
+ }
+
+ .app.paused .controls {
+  color: #ffba08;
  }
 
  .controls {
