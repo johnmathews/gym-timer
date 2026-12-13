@@ -89,11 +89,14 @@
    const focused = document.activeElement;
    if (focused instanceof HTMLElement && node.contains(focused)) focused.scrollIntoView({ block: "nearest" });
   };
-  fit();
+  // Re-fit when the rotation changes too: when the phone turns, the visual viewport's resize
+  // fires before the page has worked out the new rotation. subscribe() also fits right away.
+  const unsubscribe = contentRotation.subscribe(() => fit());
   viewport.addEventListener("resize", fitAndReveal);
   viewport.addEventListener("scroll", fit);
   return {
    destroy() {
+    unsubscribe();
     viewport.removeEventListener("resize", fitAndReveal);
     viewport.removeEventListener("scroll", fit);
    },

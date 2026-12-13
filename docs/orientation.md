@@ -22,21 +22,23 @@ iPhone Safari does not implement `screen.orientation.lock()`, as a web page or a
   - `rotate(-90deg) translateX(-100%)`: the content's top runs along the screen's left edge.
 - **Container, not viewport:** the wrapper is a size container named `app`. Media queries and viewport units read the screen, which is wrong while rotated, so every width breakpoint is `@container app (...)` and every size uses `cqw`/`cqh`. Only `@media (hover: hover)` stays a media query.
 - **Safe areas:** the wrapper sets `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left` from `env(safe-area-inset-*)`, remapped to the content's own sides when rotated. Components use these variables, never `env()` directly.
-- **Fixed overlays** (preset sheet, reorder list, picker, shortcuts) sit inside the wrapper. Its size containment makes it their containing block, so they rotate with the content.
+- **Scrolling:** the wrapper never scrolls (`overflow: hidden`). The screens scroll inside it, in `.viewport-scroller`.
+- **Fixed overlays** (preset sheet, reorder list, shortcuts) sit inside the wrapper, beside the scroller. The wrapper is their containing block (through its transform when rotated, and size containment in some Safari versions), so they rotate with the content, and a scrolled screen does not move them. The picker replaces the screen, so it lives in the scroller.
 
 ## 4. Rules for new code
 
 - Write breakpoints as `@container app (...)`, sizes as `cqw`/`cqh`, and insets as `var(--safe-*)`.
 - Read pointer positions with `pointerInContent(e)`, and element boxes with `toContentRect(el.getBoundingClientRect(), get(contentRotation), screenSize())`. Raw `clientX`/`clientY` point the wrong way while rotated; the home and workout swipes and the ruler drag already use the helpers.
+- Put a new fixed overlay beside `.viewport-scroller`, not inside it, unless it replaces the screen.
 - The trackpad wheel gesture is left unmapped: it only occurs on mouse-driven screens, where the lock never applies.
 
 ## 5. Known limits
 
-- The on-screen keyboard opens along the screen's bottom, which is a side of rotated content. The preset sheet keeps its full size while rotated, rather than following the keyboard (see [design.md](design.md#preset-bar-and-sheet)).
+- The on-screen keyboard opens along the screen's bottom, which is a side of rotated content. The preset sheet keeps its full size while rotated, rather than following the keyboard, and re-fits whenever the rotation changes (see [design.md](design.md#preset-bar-and-sheet)).
 - Both rotations assume a counter-clockwise turn. A portrait lock on a phone turned clockwise shows the layout upside down until the phone is turned the other way.
 - Verified in Chromium with an emulated touch phone, not yet on an iPhone.
 
 ## 6. Tests
 
 - **Unit** (`src/lib/orientation.test.ts`): rotation choice, the toggle, point and rectangle mapping at both angles, the root-size lookup, and storage including failures.
-- **E2e** (`tests/timer.test.ts`, "Orientation lock", "Short landscape screens" and "Orientation lock on desktop"): the button and its label, rotating and back, persistence, a portrait lock on a landscape screen, the rotation dropping when the screen turns to match, home and workout swipes and the ruler in the rotated frame, the workout toolbar's button, the pause and finished buttons staying on a short landscape screen (rotated or not), and no button on desktop.
+- **E2e** (`tests/timer.test.ts`, "Orientation lock", "Short landscape screens" and "Orientation lock on desktop"): the button and its label, rotating and back, persistence, a portrait lock on a landscape screen, the rotation dropping when the screen turns to match, home and workout swipes and the ruler in the rotated frame, the workout toolbar's button, the pause and finished buttons staying on a short landscape screen (rotated or not), the preset sheet covering the screen after the home screen scrolled (rotated or not), the sheet keeping full size while rotated and re-fitting when the phone turns with it open, a sideways drag counting as a tap while rotated, and no button on desktop.

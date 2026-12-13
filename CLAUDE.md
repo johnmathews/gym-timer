@@ -25,7 +25,7 @@
 - `src/lib/timer.test.ts` — 133 unit tests
 - `src/lib/presetStore.test.ts` — 51 preset store unit tests
 - `src/lib/orientation.test.ts` — 22 orientation unit tests
-- `tests/timer.test.ts` — 163 e2e tests (Playwright)
+- `tests/timer.test.ts` — 169 e2e tests (Playwright)
 - `tests/fixtures.ts` — the `test`/`expect` every e2e test imports; its `page.goto`/`page.reload` wait for hydration
 - `docs/` — detailed docs (timer engine, audio, slider scales, wake lock, design, presets, orientation)
 
@@ -40,6 +40,7 @@
 
 ## Layout and Orientation
 - The app lives in `.viewport-root`, a size container named `app` that the orientation lock can turn 90°; see `docs/orientation.md`
+- `.viewport-root` never scrolls: screens scroll in `.viewport-scroller`, and fixed overlays (sheet, reorder list, shortcuts) sit beside it
 - Write breakpoints as `@container app (...)`, sizes as `cqw`/`cqh`, insets as `var(--safe-*)`; never `@media` widths, `vw`/`vh` or `env(safe-area-inset-*)`
 - Read pointer positions with `pointerInContent(e)` (and boxes with `toContentRect`), never raw `clientX`/`clientY`
 
