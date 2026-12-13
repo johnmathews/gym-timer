@@ -1,4 +1,7 @@
 <script lang="ts">
+ import { get } from "svelte/store";
+ import { contentRotation, pointerInContent, screenSize, toContentRect } from "$lib/orientation";
+
  interface Props {
   label: string;
   color: string;
@@ -39,10 +42,11 @@
   return tickValue > 0 && tickValue % rulerLabelInterval === 0;
  }
 
- function valueFromY(clientY: number): number {
+ // Measured in the content's frame, so the drag follows a rotated layout ($lib/orientation)
+ function valueFromPointer(e: PointerEvent): number {
   if (!rulerEl) return value;
-  const rect = rulerEl.getBoundingClientRect();
-  const y = clientY - rect.top;
+  const rect = toContentRect(rulerEl.getBoundingClientRect(), get(contentRotation), screenSize());
+  const y = pointerInContent(e).y - rect.top;
   const percent = Math.max(0, Math.min(y / rect.height, 1));
   const index = Math.round(percent * maxIndex);
   return values[index];
@@ -51,14 +55,14 @@
  function handlePointerDown(e: PointerEvent) {
   const target = e.currentTarget as HTMLElement;
   target.setPointerCapture(e.pointerId);
-  const newVal = valueFromY(e.clientY);
+  const newVal = valueFromPointer(e);
   onchange(newVal);
  }
 
  function handlePointerMove(e: PointerEvent) {
   const target = e.currentTarget as HTMLElement;
   if (!target.hasPointerCapture(e.pointerId)) return;
-  const newVal = valueFromY(e.clientY);
+  const newVal = valueFromPointer(e);
   onchange(newVal);
  }
 
@@ -224,7 +228,7 @@
   display: flex;
   align-items: center;
   padding: 12px 16px;
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-bottom: max(12px, var(--safe-bottom));
   flex-shrink: 0;
  }
 

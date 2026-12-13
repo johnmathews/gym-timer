@@ -38,30 +38,32 @@ The full-screen background color provides an unmistakable visual signal of the c
 
 - Time displays (countdown, total time, config card values) use `"Bebas Neue", sans-serif` — a tall, condensed, heavy font served from the app itself (`static/fonts/`, linked in `src/app.html`), so the page makes no request to a font host
 - `font-variant-numeric: tabular-nums` ensures digits don't shift as the countdown changes
-- Base countdown size: `min(30vw, 35vh)`
-- Desktop countdown size: `min(20vw, 40vh)` — larger since there's more empty space
+- Base countdown size: `min(30cqw, 35cqh)`
+- Desktop countdown size: `min(20cqw, 40cqh)` — larger since there's more empty space
 
 ## Responsive Breakpoints
 
-Three responsive breakpoints:
+Three responsive breakpoints. They are container queries on the app's root box (`@container app`), and sizes use container units (`cqw`, `cqh`), so the layout follows that box even when the [orientation lock](orientation.md) turns it:
 
-**`@media (min-width: 768px)`** — tablet/desktop baseline:
+**`@container app (min-width: 768px)`** — tablet/desktop baseline:
 - Wider app container (500px → 640px)
 - Larger countdown font
 - Chunkier progress bar segments (8px → 12px height, 4px → 6px radius)
 - Phase labels scale up (2.5rem → 2.6rem)
 
-**`@media (min-width: 1024px)`** — wide desktop:
-- App fills full viewport width with responsive padding (`clamp(40px, 5vw, 80px)`)
+**`@container app (min-width: 1024px)`** — wide desktop:
+- App fills full viewport width with responsive padding (`clamp(40px, 5cqw, 80px)`)
 - Home screen switches from single column to 2-column grid
-- Config cards scale up: height `clamp(90px, 12vh, 160px)`, labels `clamp(2.5rem, 3.5vw, 4rem)` at weight 600, values up to `6rem`
-- Total time font: `clamp(10rem, 16vw, 30rem)` — sized to fit the wider right column
-- Play button width: `clamp(105px, 14vw, 215px)`
+- Config cards scale up: height `clamp(90px, 12cqh, 160px)`, labels `clamp(2.5rem, 3.5cqw, 4rem)` at weight 600, values up to `6rem`
+- Total time font: `clamp(10rem, 16cqw, 30rem)` — sized to fit the wider right column
+- Play button width: `clamp(105px, 14cqw, 215px)`
 - Toolbar icons: 48px on the home screen, 36px on the active screen
 
-**`@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px)`** — phone landscape:
+**`@container app (orientation: landscape) and (max-height: 500px) and (max-width: 1023px)`** — phone landscape:
 - Full-width (no max-width), compressed config cards (78px height)
 - 2-column grid with reduced font sizes and tighter spacing
+
+**`@container app (max-height: 500px)`** — any short screen: the countdown drops to `min(20cqw, 30cqh)` with `line-height: 1`, and the workout screen is capped at the box's height (`min-height: 0`), so the pause and finished buttons stay on screen
 
 ## Buttons & Icons
 
@@ -73,7 +75,11 @@ Three responsive breakpoints:
 
 - Fullscreen button is hidden when running as an installed PWA (already fullscreen)
 - Detected via `navigator.standalone` (iOS) or `display-mode: standalone` media query
-- Safe area insets respected via `env(safe-area-inset-bottom)` for notched devices
+- Safe area insets respected via the `--safe-*` variables, which carry `env(safe-area-inset-*)` remapped to the content's sides when the layout is rotated (see [orientation.md](orientation.md))
+
+## Orientation Button
+
+On touch devices both top toolbars show a phone-outline button that locks the app to portrait or landscape. The icon shows the orientation a tap switches to. See [orientation.md](orientation.md).
 
 ## Skip/Rewind Controls
 
@@ -161,7 +167,7 @@ Swipe handling on the home screen excludes only the toolbar (volume, fullscreen)
 - If saving fails (storage full or disabled), the sheet or list stays open with the error and nothing changes.
 - A swipe that starts on the bar cycles presets like one that starts on a card; the click that follows the swipe is suppressed, so the sheet does not open.
 - While the sheet or the reorder list is open, arrow keys, Space and Enter do not act on the timer or cycle presets.
-- On a phone the sheet stays above the on-screen keyboard. iOS Safari overlays the keyboard on the page and shrinks only the visual viewport, so the sheet pins its top and height to `window.visualViewport` (`offsetTop` and `height`) and follows its `resize` and `scroll` events. On a resize the focused field is scrolled into view, and the panel scrolls when it is taller than the visible area (a phone in landscape).
+- On a phone the sheet stays above the on-screen keyboard. iOS Safari overlays the keyboard on the page and shrinks only the visual viewport, so the sheet pins its top and height to `window.visualViewport` (`offsetTop` and `height`) and follows its `resize` and `scroll` events. On a resize the focused field is scrolled into view, and the panel scrolls when it is taller than the visible area (a phone in landscape). While the [orientation lock](orientation.md) has turned the layout, the keyboard opens along a side of the content, so the sheet keeps its full size instead.
 - While either overlay is open, the home screen behind it is `inert`, so nothing behind it can be focused or clicked. Focus moves to the sheet's first control (the name field, or the first action) or to the reorder list's Done button, and returns to the name bar when the overlay closes.
 
 ## Config Cards

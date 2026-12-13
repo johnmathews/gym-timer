@@ -18,14 +18,16 @@
 
 ## Key Files
 - `src/lib/timer.ts` — timer logic (stores, pure functions, sound effects)
+- `src/lib/orientation.ts` — orientation lock: rotation choice, pointer/rect mapping into the rotated frame, `timer-orientation` storage
 - `src/lib/presetStore.ts` — on-device presets: `loadPresets()` / `savePresets()` (localStorage) plus pure add/update/rename/remove/move operations
-- `src/lib/components/` — ConfigCard, RulerPicker, CountdownDisplay, TotalTimeDisplay, PhaseHeader, VolumeControl, FullscreenButton, PresetBar, PresetSheet, PresetList (reorder screen), KeyboardShortcuts
+- `src/lib/components/` — ConfigCard, RulerPicker, CountdownDisplay, TotalTimeDisplay, PhaseHeader, VolumeControl, FullscreenButton, PresetBar, PresetSheet, PresetList (reorder screen), KeyboardShortcuts, OrientationButton
 - `src/routes/+page.svelte` — main page (layout, state, circular icon buttons, wake lock)
 - `src/lib/timer.test.ts` — 133 unit tests
 - `src/lib/presetStore.test.ts` — 51 preset store unit tests
-- `tests/timer.test.ts` — 150 e2e tests (Playwright)
+- `src/lib/orientation.test.ts` — 22 orientation unit tests
+- `tests/timer.test.ts` — 163 e2e tests (Playwright)
 - `tests/fixtures.ts` — the `test`/`expect` every e2e test imports; its `page.goto`/`page.reload` wait for hydration
-- `docs/` — detailed docs (timer engine, audio, slider scales, wake lock, design, presets)
+- `docs/` — detailed docs (timer engine, audio, slider scales, wake lock, design, presets, orientation)
 
 ## Timer Phases
 - `getReady` (10s) → `work` → `rest` → `work` → ... → `finished`
@@ -35,6 +37,11 @@
 - Swipe back to work segment inserts a getReady countdown before it
 - Desktop keyboard shortcuts: Space/Enter (play/pause/resume), Left/Right (skip segment when active, cycle preset when idle), Up/Down (add/remove rep), R (restart workout), H (home when paused/finished), P (preset sheet when idle), M (mute), F (fullscreen), Esc (close overlay/home from any workout state), ? (shortcuts help modal)
 - Home screen preset cycling: swipe left/right (touch), two-finger swipe (trackpad) or Left/Right arrow keys (desktop) to cycle through presets with dot indicator
+
+## Layout and Orientation
+- The app lives in `.viewport-root`, a size container named `app` that the orientation lock can turn 90°; see `docs/orientation.md`
+- Write breakpoints as `@container app (...)`, sizes as `cqw`/`cqh`, insets as `var(--safe-*)`; never `@media` widths, `vw`/`vh` or `env(safe-area-inset-*)`
+- Read pointer positions with `pointerInContent(e)` (and boxes with `toContentRect`), never raw `clientX`/`clientY`
 
 ## Presets
 - Presets live only on the device, in `localStorage` key `timer-presets` (versioned JSON envelope); see `docs/presets.md`

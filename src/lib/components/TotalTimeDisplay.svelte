@@ -69,6 +69,6 @@
   letter-spacing: -0.02em;
   line-height: 1;
   text-align: right;
-  font-size: min(35vw, 12rem);
+  font-size: min(35cqw, 12rem);
  }
 </style>

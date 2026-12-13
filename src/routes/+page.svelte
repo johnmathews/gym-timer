@@ -42,6 +42,18 @@
  import PresetBar from "$lib/components/PresetBar.svelte";
  import PresetSheet from "$lib/components/PresetSheet.svelte";
  import PresetList from "$lib/components/PresetList.svelte";
+ import OrientationButton from "$lib/components/OrientationButton.svelte";
+ import {
+  contentRotation,
+  displayedOrientation,
+  loadOrientationLock,
+  pointerInContent,
+  rotationFor,
+  saveOrientationLock,
+  setContentRoot,
+  toggledLock,
+  type Orientation,
+ } from "$lib/orientation";
 
  interface WebkitDocument extends Document {
   webkitFullscreenElement?: Element | null;
@@ -106,6 +118,51 @@
    releaseWakeLock();
    stopKeepAlive();
   }
+ });
+
+ // Orientation lock (see $lib/orientation). Only touch devices offer it: a desktop
+ // screen does not turn, so a rotated layout there would only be sideways.
+ let orientationSupported = $state(false);
+ let orientationLock: Orientation | null = $state(null);
+ let actualOrientation: Orientation = $state("portrait");
+ let viewportRoot: HTMLElement | undefined = $state();
+ const rotation = $derived(orientationSupported ? rotationFor(orientationLock, actualOrientation) : 0);
+ const shownOrientation = $derived(displayedOrientation(orientationLock, actualOrientation));
+
+ $effect(() => {
+  contentRotation.set(rotation);
+ });
+
+ $effect(() => {
+  setContentRoot(viewportRoot ?? null);
+  return () => setContentRoot(null);
+ });
+
+ interface LockableScreenOrientation {
+  lock?: (orientation: Orientation) => Promise<void>;
+ }
+
+ function toggleOrientation() {
+  const next = toggledLock(orientationLock, actualOrientation);
+  orientationLock = next;
+  const saved = saveOrientationLock(next);
+  log("orientation:lock", { lock: next, saved });
+  // Android Chrome can really lock (in fullscreen or when installed); when it does, the
+  // screen turns and no CSS rotation is needed. iOS rejects or lacks lock(), which is fine.
+  const orientation = (screen as { orientation?: LockableScreenOrientation }).orientation;
+  orientation?.lock?.(next).catch(() => {});
+ }
+
+ onMount(() => {
+  orientationSupported = window.matchMedia("(pointer: coarse)").matches;
+  const landscapeQuery = window.matchMedia("(orientation: landscape)");
+  actualOrientation = landscapeQuery.matches ? "landscape" : "portrait";
+  if (orientationSupported) orientationLock = loadOrientationLock();
+  const handleOrientationChange = (e: MediaQueryListEvent) => {
+   actualOrientation = e.matches ? "landscape" : "portrait";
+  };
+  landscapeQuery.addEventListener("change", handleOrientationChange);
+  return () => landscapeQuery.removeEventListener("change", handleOrientationChange);
  });
 
  onMount(() => {
@@ -205,8 +262,8 @@
  function handlePointerDown(e: PointerEvent) {
   if ((e.target as HTMLElement).closest("button")) return;
   if ((e.target as HTMLElement).closest(".active-toolbar")) return;
-  swipeStartX = e.clientX;
-  swipeStartY = e.clientY;
+  // Positions are taken in the content's frame, so a swipe follows a rotated layout
+  ({ x: swipeStartX, y: swipeStartY } = pointerInContent(e));
   swipePointerId = e.pointerId;
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
  }
@@ -215,8 +272,9 @@
   if (e.pointerId !== swipePointerId) return;
   swipePointerId = -1;
 
-  const deltaX = e.clientX - swipeStartX;
-  const deltaY = e.clientY - swipeStartY;
+  const end = pointerInContent(e);
+  const deltaX = end.x - swipeStartX;
+  const deltaY = end.y - swipeStartY;
 
   if (Math.abs(deltaX) > 50 && Math.abs(deltaY) < Math.max(100, Math.abs(deltaX) * 1.5)) {
    resumeAudioContext();
@@ -340,8 +398,7 @@
   // Toolbar buttons (volume, fullscreen) keep tap-only behaviour;
   // ConfigCards intentionally participate so swipes that start on a card cycle presets.
   if ((e.target as HTMLElement).closest(".toolbar")) return;
-  homeSwipeStartX = e.clientX;
-  homeSwipeStartY = e.clientY;
+  ({ x: homeSwipeStartX, y: homeSwipeStartY } = pointerInContent(e));
   homeSwipePointerId = e.pointerId;
   homePointerCaptured = false;
   // Do NOT setPointerCapture here — that would redirect the synthesized click
@@ -351,7 +408,7 @@
 
  function handleHomePointerMove(e: PointerEvent) {
   if (e.pointerId !== homeSwipePointerId || homePointerCaptured) return;
-  if (Math.abs(e.clientX - homeSwipeStartX) > 10) {
+  if (Math.abs(pointerInContent(e).x - homeSwipeStartX) > 10) {
    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
    homePointerCaptured = true;
   }
@@ -362,8 +419,9 @@
   homeSwipePointerId = -1;
   homePointerCaptured = false;
 
-  const deltaX = e.clientX - homeSwipeStartX;
-  const deltaY = e.clientY - homeSwipeStartY;
+  const end = pointerInContent(e);
+  const deltaX = end.x - homeSwipeStartX;
+  const deltaY = end.y - homeSwipeStartY;
 
   if (Math.abs(deltaX) > 50 && Math.abs(deltaY) < Math.max(100, Math.abs(deltaX) * 1.5)) {
    // Drag-to-pan semantics, matches ArrowLeft/Right: swipe right → next, swipe left → previous.
@@ -620,6 +678,14 @@
  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 </svelte:head>
 
+<div
+ class="viewport-root"
+ class:rotate-cw={rotation === 90}
+ class:rotate-ccw={rotation === -90}
+ data-testid="viewport-root"
+ data-rotation={rotation}
+ bind:this={viewportRoot}
+>
 <main
  class="app"
  class:finished={isFinished}
@@ -658,7 +724,12 @@
 
    <div class="home-right">
     <div class="toolbar">
-     <FullscreenButton />
+     <div class="toolbar-group">
+      <FullscreenButton />
+      {#if orientationSupported}
+       <OrientationButton displayed={shownOrientation} onclick={toggleOrientation} />
+      {/if}
+     </div>
      <VolumeControl syncTrigger={volumeSyncTrigger} />
     </div>
 
@@ -709,7 +780,12 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="active-screen" data-testid="active-screen" onpointerdown={handlePointerDown} onpointerup={handlePointerUp}>
    <div class="active-toolbar">
-    <FullscreenButton />
+    <div class="toolbar-group">
+     <FullscreenButton />
+     {#if orientationSupported}
+      <OrientationButton displayed={shownOrientation} onclick={toggleOrientation} />
+     {/if}
+    </div>
     <VolumeControl syncTrigger={volumeSyncTrigger} />
    </div>
    <PhaseHeader phase={$phase} currentRep={$currentRep} totalReps={$totalReps} status={$status} />
@@ -801,10 +877,64 @@
  {/if}
  <KeyboardShortcuts open={showShortcuts} onclose={() => (showShortcuts = false)} />
 </main>
+</div>
 
 <style>
  :global(*, *::before, *::after) {
   box-sizing: border-box;
+ }
+
+ /*
+  * The whole app lives in this fixed box. It is the size container that every component's
+  * breakpoints (@container app) and sizes (cqw/cqh) read, so the layout follows the box
+  * rather than the screen. When an orientation lock differs from the screen, the box swaps
+  * its width and height and turns 90° (see $lib/orientation). --safe-* carry the screen's
+  * safe-area insets, remapped to the content's own top, right, bottom and left.
+  */
+ .viewport-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  container: app / size;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+ }
+
+ .viewport-root.rotate-cw,
+ .viewport-root.rotate-ccw {
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: top left;
+ }
+
+ /* Landscape content on a portrait screen: the content's top runs along the screen's right edge */
+ .viewport-root.rotate-cw {
+  transform: rotate(90deg) translateY(-100%);
+  --safe-top: env(safe-area-inset-right, 0px);
+  --safe-right: env(safe-area-inset-bottom, 0px);
+  --safe-bottom: env(safe-area-inset-left, 0px);
+  --safe-left: env(safe-area-inset-top, 0px);
+ }
+
+ /* Portrait content on a landscape screen: the content's top runs along the screen's left edge */
+ .viewport-root.rotate-ccw {
+  transform: rotate(-90deg) translateX(-100%);
+  --safe-top: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-right, 0px);
+  --safe-left: env(safe-area-inset-bottom, 0px);
+ }
+
+ .toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
  }
 
  :global(body) {
@@ -816,7 +946,7 @@
   -webkit-tap-highlight-color: transparent;
  }
 
- @media (min-width: 768px) {
+ @container app (min-width: 768px) {
   .app {
    max-width: 640px;
   }
@@ -827,8 +957,8 @@
   max-width: 500px;
   margin: 0 auto;
   padding: 60px 24px 0;
-  padding-bottom: max(24px, env(safe-area-inset-bottom));
-  min-height: 100dvh;
+  padding-bottom: max(24px, var(--safe-bottom));
+  min-height: 100cqh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -936,7 +1066,9 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
-  height: 100dvh;
+  height: 100cqh;
+  /* Without this the flex item grows to fit its content and pushes the buttons off a short screen */
+  min-height: 0;
   overflow: hidden;
  }
 
@@ -946,7 +1078,7 @@
   align-items: center;
   width: 100%;
   padding: 12px 16px 0;
-  padding-top: max(12px, env(safe-area-inset-top));
+  padding-top: max(12px, var(--safe-top));
   flex-shrink: 0;
   color: rgba(0, 0, 0, 0.85);
  }
@@ -1021,7 +1153,7 @@
   align-items: center;
   justify-content: center;
   gap: 24px;
-  padding-bottom: max(32px, env(safe-area-inset-bottom));
+  padding-bottom: max(32px, var(--safe-bottom));
   flex-shrink: 0;
  }
 
@@ -1089,18 +1221,18 @@
  }
 
  /* Desktop wide screens — 2-column home layout */
- @media (min-width: 1024px) {
+ @container app (min-width: 1024px) {
   .app {
    max-width: none;
-   padding: clamp(24px, 3vh, 48px) clamp(40px, 5vw, 80px);
-   padding-bottom: max(24px, env(safe-area-inset-bottom));
+   padding: clamp(24px, 3cqh, 48px) clamp(40px, 5cqw, 80px);
+   padding-bottom: max(24px, var(--safe-bottom));
   }
 
   .home {
    display: grid;
    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
    grid-template-rows: auto 1fr;
-   gap: 0 clamp(40px, 5vw, 80px);
+   gap: 0 clamp(40px, 5cqw, 80px);
    flex: 1;
   }
 
@@ -1114,22 +1246,22 @@
    grid-column: 1;
    grid-row: 2;
    align-self: center;
-   gap: clamp(12px, 2.5vh, 30px);
+   gap: clamp(12px, 2.5cqh, 30px);
   }
 
   .home .cards :global(.config-card) {
-   height: clamp(90px, 12vh, 160px);
+   height: clamp(90px, 12cqh, 160px);
    border-radius: 10px;
-   padding: 0 clamp(20px, 2vw, 40px);
+   padding: 0 clamp(20px, 2cqw, 40px);
   }
 
   .home .cards :global(.label) {
-   font-size: clamp(2.5rem, 3.5vw, 4rem);
+   font-size: clamp(2.5rem, 3.5cqw, 4rem);
    font-weight: 600;
   }
 
   .home .cards :global(.value) {
-   font-size: clamp(3.5rem, 4.5vw, 6rem);
+   font-size: clamp(3.5rem, 4.5cqw, 6rem);
   }
 
   .home :global(.total-time-display) {
@@ -1142,16 +1274,16 @@
 
   .home :global(.total-time-display .row) {
    justify-content: center;
-   gap: clamp(16px, 2vw, 40px);
+   gap: clamp(16px, 2cqw, 40px);
   }
 
   .home :global(.total-time-display .play-btn) {
-   width: clamp(105px, 14vw, 215px);
+   width: clamp(105px, 14cqw, 215px);
   }
 
   .home :global(.total-time-display .time) {
    flex: none;
-   font-size: clamp(10rem, 16vw, 30rem);
+   font-size: clamp(10rem, 16cqw, 30rem);
    text-align: center;
   }
 
@@ -1167,11 +1299,11 @@
  }
 
  /* Landscape layout for small screens (iPhones) — homescreen only */
- @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+ @container app (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
   .app {
    max-width: none;
-   padding: max(12px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+   padding: max(12px, var(--safe-top)) max(24px, var(--safe-right))
+    max(12px, var(--safe-bottom)) max(24px, var(--safe-left));
   }
 
   .home {
@@ -1226,12 +1358,12 @@
   }
 
   .home :global(.total-time-display .play-btn) {
-   width: min(8vw, 4.5rem);
+   width: min(8cqw, 4.5rem);
   }
 
   .home :global(.total-time-display .time) {
    flex: none;
-   font-size: min(15vw, 8rem);
+   font-size: min(15cqw, 8rem);
    text-align: center;
   }
  }
