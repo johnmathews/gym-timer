@@ -125,8 +125,8 @@ test.describe("Timer", () => {
     const app = page.locator(".app");
     await expect(app).toHaveClass(/paused/);
 
-    // Should show reset button (no resume button — tap screen to resume)
-    await expect(page.getByTestId("reset-button")).toBeVisible();
+    // Should show home button (no resume button — tap screen to resume)
+    await expect(page.getByTestId("home-button")).toBeVisible();
 
     // Phase header should be visible when paused
     await expect(page.getByTestId("phase-header")).toBeVisible();
@@ -181,8 +181,8 @@ test.describe("Timer", () => {
     await page.getByTestId("active-screen").click();
     await expect(page.locator(".app")).toHaveClass(/paused/);
 
-    // Click reset button
-    await page.getByTestId("reset-button").click();
+    // Click home button
+    await page.getByTestId("home-button").click();
 
     // Should be back to config cards
     await expect(page.getByTestId("config-card-work")).toBeVisible();
@@ -463,7 +463,7 @@ test.describe("Timer", () => {
     await expect(page.getByTestId("countdown-time")).toHaveText("00:00");
   });
 
-  test("finished state shows reset button but no resume", async ({ page }) => {
+  test("finished state shows home and repeat buttons but no resume", async ({ page }) => {
     await page.getByTestId("config-card-work").click();
     await page.getByTestId("ruler-tick-5").click({ force: true });
 
@@ -474,8 +474,49 @@ test.describe("Timer", () => {
     await page.getByTestId("play-button").click();
     await page.clock.fastForward(16000);
 
-    await expect(page.getByTestId("reset-button")).toBeVisible();
+    await expect(page.getByTestId("home-button")).toBeVisible();
+    await expect(page.getByTestId("home-button")).toHaveAttribute("aria-label", "Home");
+    await expect(page.getByTestId("repeat-button")).toBeVisible();
+    await expect(page.getByTestId("repeat-button")).toHaveAttribute("aria-label", "Repeat workout");
     await expect(page.getByTestId("resume-button")).not.toBeVisible();
+  });
+
+  test("paused state shows home but no repeat button", async ({ page }) => {
+    await page.getByTestId("play-button").click();
+    await page.getByTestId("active-screen").click();
+    await expect(page.locator(".app")).toHaveClass(/paused/);
+
+    await expect(page.getByTestId("home-button")).toBeVisible();
+    await expect(page.getByTestId("repeat-button")).toHaveCount(0);
+  });
+
+  test("running state shows neither home nor repeat", async ({ page }) => {
+    await page.getByTestId("play-button").click();
+    await expect(page.getByTestId("phase-label")).toHaveText("Get Ready!");
+
+    await expect(page.getByTestId("home-button")).toHaveCount(0);
+    await expect(page.getByTestId("repeat-button")).toHaveCount(0);
+  });
+
+  test("repeat on the finished screen restarts the same workout", async ({ page }) => {
+    await page.getByTestId("config-card-work").click();
+    await page.getByTestId("ruler-tick-5").click({ force: true });
+    await page.getByTestId("config-card-repeat").click();
+    await page.getByTestId("ruler-tick-2").click({ force: true });
+
+    await page.getByTestId("play-button").click();
+    // getReady (10s) + 2 work segments (5s each) = 20s
+    await page.clock.fastForward(21000);
+    await expect(page.locator(".app")).toHaveClass(/finished/);
+
+    await page.getByTestId("repeat-button").click();
+
+    await expect(page.locator(".app")).not.toHaveClass(/finished/);
+    await expect(page.getByTestId("phase-label")).toHaveText("Get Ready!");
+    await expect(page.getByTestId("countdown-time")).toHaveText("00:10");
+    await page.clock.fastForward(11000);
+    await expect(page.getByTestId("phase-label")).toHaveText("Work");
+    await expect(page.locator('[data-testid="progress-bar"] .segment')).toHaveCount(2);
   });
 
   test("finished state shows Well Done! label and progress bar", async ({ page }) => {
@@ -570,8 +611,8 @@ test.describe("Timer", () => {
     await page.clock.fastForward(16000);
     await expect(page.getByTestId("countdown-time")).toHaveText("00:00");
 
-    // Click reset to go back to idle
-    await page.getByTestId("reset-button").click();
+    // Click home to go back to idle
+    await page.getByTestId("home-button").click();
     await expect(page.getByTestId("config-card-work")).toBeVisible();
 
     // Start again
@@ -2025,6 +2066,100 @@ test.describe("Preset overlays: focus, safety and edge cases", () => {
     await page.keyboard.press("p");
     await expect(page.getByTestId("preset-sheet")).toHaveCount(0);
     await expect(page.getByTestId("preset-reorder")).toBeVisible();
+  });
+});
+
+// iOS Safari overlays the keyboard and shrinks only the visual viewport. Chromium cannot
+// open an on-screen keyboard, so these tests replace window.visualViewport with a stub
+// whose size and offset the test sets, and fire the same resize event the keyboard does.
+async function stubVisualViewport(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const stub = new EventTarget();
+    let height = window.innerHeight;
+    let offsetTop = 0;
+    Object.defineProperties(stub, {
+      height: { get: () => height },
+      offsetTop: { get: () => offsetTop },
+    });
+    Object.defineProperty(window, "visualViewport", { configurable: true, get: () => stub });
+    (window as unknown as { setVisualViewport: (h: number, top: number) => void }).setVisualViewport = (h, top) => {
+      height = h;
+      offsetTop = top;
+      stub.dispatchEvent(new Event("resize"));
+      stub.dispatchEvent(new Event("scroll"));
+    };
+  });
+}
+
+async function setVisualViewport(page: Page, height: number, offsetTop: number): Promise<void> {
+  await page.evaluate(
+    ([h, top]) => (window as unknown as { setVisualViewport: (h: number, top: number) => void }).setVisualViewport(h, top),
+    [height, offsetTop],
+  );
+}
+
+test.describe("Preset sheet and the on-screen keyboard", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubVisualViewport(page);
+  });
+
+  test("the sheet sits at the bottom of the screen with no keyboard", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("preset-bar").click();
+    const panel = (await page.locator("#preset-sheet .panel").boundingBox())!;
+    expect(Math.abs(panel.y + panel.height - 844)).toBeLessThan(2);
+  });
+
+  test("the sheet moves above the keyboard and the name field stays visible", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("preset-bar").click();
+    await expect(page.getByTestId("preset-name-input")).toBeFocused();
+
+    // A 344px keyboard leaves the top 500px visible
+    await setVisualViewport(page, 500, 0);
+
+    const panel = (await page.locator("#preset-sheet .panel").boundingBox())!;
+    const input = (await page.getByTestId("preset-name-input").boundingBox())!;
+    expect(Math.abs(panel.y + panel.height - 500)).toBeLessThan(2);
+    expect(input.y).toBeGreaterThanOrEqual(0);
+    expect(input.y + input.height).toBeLessThanOrEqual(500);
+  });
+
+  test("the sheet follows the visible area when the page is scrolled", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("preset-bar").click();
+
+    // iOS can pan the visual viewport down the page while the keyboard is open
+    await setVisualViewport(page, 500, 120);
+
+    const panel = (await page.locator("#preset-sheet .panel").boundingBox())!;
+    expect(Math.abs(panel.y + panel.height - 620)).toBeLessThan(2);
+  });
+
+  test("a visible area shorter than the sheet scrolls the name field into view", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("preset-bar").click();
+    await expect(page.getByTestId("preset-name-input")).toBeFocused();
+
+    await setVisualViewport(page, 120, 0);
+
+    const panel = (await page.locator("#preset-sheet .panel").boundingBox())!;
+    const input = (await page.getByTestId("preset-name-input").boundingBox())!;
+    expect(panel.height).toBeLessThanOrEqual(121);
+    expect(input.y).toBeGreaterThanOrEqual(-1);
+    expect(input.y + input.height).toBeLessThanOrEqual(121);
+  });
+
+  test("closing the keyboard puts the sheet back at the bottom", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("preset-bar").click();
+    await setVisualViewport(page, 500, 0);
+    await setVisualViewport(page, 844, 0);
+
+    const panel = (await page.locator("#preset-sheet .panel").boundingBox())!;
+    expect(Math.abs(panel.y + panel.height - 844)).toBeLessThan(2);
   });
 });
 

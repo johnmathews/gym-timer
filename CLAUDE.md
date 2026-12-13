@@ -23,7 +23,7 @@
 - `src/routes/+page.svelte` — main page (layout, state, circular icon buttons, wake lock)
 - `src/lib/timer.test.ts` — 133 unit tests
 - `src/lib/presetStore.test.ts` — 51 preset store unit tests
-- `tests/timer.test.ts` — 142 e2e tests (Playwright)
+- `tests/timer.test.ts` — 150 e2e tests (Playwright)
 - `tests/fixtures.ts` — the `test`/`expect` every e2e test imports; its `page.goto`/`page.reload` wait for hydration
 - `docs/` — detailed docs (timer engine, audio, slider scales, wake lock, design, presets)
 

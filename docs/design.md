@@ -161,6 +161,7 @@ Swipe handling on the home screen excludes only the toolbar (volume, fullscreen)
 - If saving fails (storage full or disabled), the sheet or list stays open with the error and nothing changes.
 - A swipe that starts on the bar cycles presets like one that starts on a card; the click that follows the swipe is suppressed, so the sheet does not open.
 - While the sheet or the reorder list is open, arrow keys, Space and Enter do not act on the timer or cycle presets.
+- On a phone the sheet stays above the on-screen keyboard. iOS Safari overlays the keyboard on the page and shrinks only the visual viewport, so the sheet pins its top and height to `window.visualViewport` (`offsetTop` and `height`) and follows its `resize` and `scroll` events. On a resize the focused field is scrolled into view, and the panel scrolls when it is taller than the visible area (a phone in landscape).
 - While either overlay is open, the home screen behind it is `inert`, so nothing behind it can be focused or clicked. Focus moves to the sheet's first control (the name field, or the first action) or to the reorder list's Done button, and returns to the name bar when the overlay closes.
 
 ## Config Cards
@@ -173,6 +174,17 @@ Idle screen shows three config cards (Work, Rest, Repeats) that open full-screen
 ## Pause Screen
 
 When the timer is paused, the PhaseHeader remains visible at the top showing the current phase and rep count in amber text on a black background. The countdown display shows the paused time. Tapping the screen (or using skip gestures) resumes the timer — no separate resume button is displayed.
+
+The one button at the bottom is a **back arrow** (`home-button`, labelled "Home") that ends the workout and returns to the home screen, like `H` or Escape.
+
+## Finished Screen
+
+When the workout ends, two buttons sit side by side at the bottom, in white:
+
+- **Back arrow** (`home-button`, labelled "Home") returns to the home screen, like `H` or Escape.
+- **Circular arrow** (`repeat-button`, labelled "Repeat workout") runs the same workout again from its Get Ready countdown, like `R`.
+
+The circular arrow appears only here. It means "do it again", so the pause screen uses the back arrow instead.
 
 ## Progress Bar
 
