@@ -2194,3 +2194,215 @@ test.describe("Preset bar placement", () => {
     expect(size).toBeLessThanOrEqual(16);
   });
 });
+
+// Orientation lock: on touch devices the app rotates its own layout when the chosen
+// orientation differs from the screen's (iPhone Safari cannot lock the screen).
+test.describe("Orientation lock", () => {
+  const PORTRAIT = { width: 390, height: 844 };
+  const LANDSCAPE = { width: 844, height: 390 };
+
+  test.use({ hasTouch: true, isMobile: true, viewport: PORTRAIT });
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  async function seedLock(page: Page, lock: "portrait" | "landscape"): Promise<void> {
+    await page.addInitScript((v) => {
+      if (localStorage.getItem("timer-orientation") === null) localStorage.setItem("timer-orientation", v);
+    }, lock);
+  }
+
+  // A drag in screen coordinates, from the centre of `box` by (dx, dy)
+  async function drag(page: Page, box: { x: number; y: number; width: number; height: number }, dx: number, dy: number) {
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.mouse.move(cx - dx / 2, cy - dy / 2);
+    await page.mouse.down();
+    await page.mouse.move(cx + dx / 2, cy + dy / 2, { steps: 5 });
+    await page.mouse.up();
+  }
+
+  const root = (page: Page) => page.getByTestId("viewport-root");
+
+  test("a portrait phone offers landscape, with nothing rotated", async ({ page }) => {
+    await page.goto("/");
+    const button = page.getByTestId("orientation-button");
+    await expect(button).toHaveAttribute("aria-label", "Switch to landscape");
+    await expect(button).toHaveAttribute("data-target", "landscape");
+    await expect(root(page)).toHaveAttribute("data-rotation", "0");
+  });
+
+  test("tapping it turns the layout to landscape and offers portrait", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("orientation-button").click();
+
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+    await expect(page.getByTestId("orientation-button")).toHaveAttribute("aria-label", "Switch to portrait");
+
+    // The rotated box still covers the whole screen
+    const box = (await root(page).boundingBox())!;
+    expect(Math.round(box.x)).toBe(0);
+    expect(Math.round(box.y)).toBe(0);
+    expect(Math.round(box.width)).toBe(PORTRAIT.width);
+    expect(Math.round(box.height)).toBe(PORTRAIT.height);
+
+    // The layout inside is the phone-landscape one (cards beside the total time)
+    await expect(page.locator(".home")).toHaveCSS("display", "grid");
+    const size = await root(page).evaluate((el) => ({ w: el.clientWidth, h: el.clientHeight }));
+    expect(size).toEqual({ w: PORTRAIT.height, h: PORTRAIT.width });
+  });
+
+  test("the choice survives a reload", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("orientation-button").click();
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+    expect(await page.evaluate(() => localStorage.getItem("timer-orientation"))).toBe("landscape");
+
+    await page.reload();
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+  });
+
+  test("tapping again returns to portrait", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("orientation-button").click();
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+    await page.getByTestId("orientation-button").click();
+    await expect(root(page)).toHaveAttribute("data-rotation", "0");
+    await expect(page.getByTestId("orientation-button")).toHaveAttribute("data-target", "landscape");
+    await expect(page.locator(".home")).not.toHaveCSS("display", "grid");
+  });
+
+  test("a portrait lock on a landscape screen turns the layout the other way", async ({ page }) => {
+    await page.setViewportSize(LANDSCAPE);
+    await seedLock(page, "portrait");
+    await page.goto("/");
+    await expect(root(page)).toHaveAttribute("data-rotation", "-90");
+    await expect(page.getByTestId("orientation-button")).toHaveAttribute("data-target", "landscape");
+    const box = (await root(page).boundingBox())!;
+    expect(Math.round(box.width)).toBe(LANDSCAPE.width);
+    expect(Math.round(box.height)).toBe(LANDSCAPE.height);
+    await expect(page.locator(".home")).not.toHaveCSS("display", "grid");
+  });
+
+  test("when the screen turns to match the lock, nothing is rotated", async ({ page }) => {
+    await seedLock(page, "landscape");
+    await page.goto("/");
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+
+    await page.setViewportSize(LANDSCAPE);
+    await expect(root(page)).toHaveAttribute("data-rotation", "0");
+    await expect(page.locator(".home")).toHaveCSS("display", "grid");
+  });
+
+  test("a home swipe follows the rotated layout", async ({ page }) => {
+    await seedPresets(page, THREE_PRESETS);
+    await seedLock(page, "landscape");
+    await page.goto("/");
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+    const dots = page.getByTestId("preset-dots").locator(".dot");
+    await expect(dots.nth(0)).toHaveClass(/active/);
+
+    // Down the screen is rightwards in the rotated content: next preset
+    const card = (await page.getByTestId("config-card-work").boundingBox())!;
+    await drag(page, card, 0, 80);
+    await expect(dots.nth(1)).toHaveClass(/active/);
+    await expect(page.getByTestId("ruler-picker")).toHaveCount(0);
+  });
+
+  test("a workout swipe follows the rotated layout", async ({ page }) => {
+    await seedLock(page, "landscape");
+    await page.goto("/");
+    await page.getByTestId("config-card-repeat").click();
+    await page.getByTestId("ruler-tick-2").click({ force: true });
+    await page.getByTestId("play-button").click();
+    await expect(page.getByTestId("phase-label")).toHaveText("Get Ready!");
+
+    // Up the screen is leftwards in the rotated content: skip forward
+    const screen = (await page.getByTestId("active-screen").boundingBox())!;
+    await drag(page, screen, 0, -80);
+    await expect(page.getByTestId("phase-label")).toHaveText("Work");
+    await expect(page.locator(".app")).not.toHaveClass(/paused/);
+  });
+
+  test("the ruler picks the tapped value in the rotated layout", async ({ page }) => {
+    await seedLock(page, "landscape");
+    await page.goto("/");
+    await page.getByTestId("config-card-work").click();
+    await page.getByTestId("ruler-tick-30").click({ force: true });
+    await expect(page.getByTestId("config-card-work")).toContainText("0:30");
+  });
+
+  test("the orientation button is in the workout toolbar too", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("play-button").click();
+    const button = page.locator(".active-toolbar").getByTestId("orientation-button");
+    await expect(button).toBeVisible();
+    await button.click();
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+  });
+});
+
+test.describe("Short landscape screens", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  async function pauseAndFinishButtonsFit(page: Page, screen: { width: number; height: number }) {
+    // Not the first tick of a ruler (0:05, x1): it is centred on the ruler's top edge, so its
+    // centre is a coin toss between the ruler and the header once rotated
+    await page.getByTestId("config-card-work").click();
+    await page.getByTestId("ruler-tick-10").click({ force: true });
+    await expect(page.getByTestId("config-card-work")).toContainText("0:10");
+    await page.getByTestId("config-card-repeat").click();
+    await page.getByTestId("ruler-tick-2").click({ force: true });
+    await expect(page.getByTestId("config-card-repeat")).toContainText("x2");
+    await page.getByTestId("play-button").click();
+    await page.getByTestId("active-screen").click();
+    await expect(page.locator(".app")).toHaveClass(/paused/);
+
+    const inside = async (testId: string) => {
+      const box = (await page.getByTestId(testId).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(screen.width + 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(screen.height + 0.5);
+    };
+    await inside("home-button");
+
+    await page.locator(".countdown-area").click();
+    await page.clock.fastForward(31000);
+    await expect(page.locator(".app")).toHaveClass(/finished/);
+    await inside("home-button");
+    await inside("repeat-button");
+  }
+
+  test("a phone held in landscape keeps the pause and finished buttons on screen", async ({ page }) => {
+    const screen = { width: 844, height: 390 };
+    await page.setViewportSize(screen);
+    await page.goto("/");
+    await pauseAndFinishButtonsFit(page, screen);
+  });
+
+  test("a rotated landscape layout keeps the pause and finished buttons on screen", async ({ page }) => {
+    const screen = { width: 390, height: 844 };
+    await page.setViewportSize(screen);
+    await page.addInitScript(() => localStorage.setItem("timer-orientation", "landscape"));
+    await page.goto("/");
+    await expect(page.getByTestId("viewport-root")).toHaveAttribute("data-rotation", "90");
+    await pauseAndFinishButtonsFit(page, screen);
+  });
+});
+
+test.describe("Orientation lock on desktop", () => {
+  test("a mouse-driven screen has no orientation button and ignores a stored lock", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("timer-orientation", "portrait"));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(page.getByTestId("config-card-work")).toBeVisible();
+    await expect(page.getByTestId("orientation-button")).toHaveCount(0);
+    await expect(page.getByTestId("viewport-root")).toHaveAttribute("data-rotation", "0");
+  });
+});

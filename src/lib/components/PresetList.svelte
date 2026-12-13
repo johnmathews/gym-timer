@@ -71,8 +71,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: max(12px, env(safe-area-inset-top));
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-top: max(12px, var(--safe-top));
+  padding-bottom: max(12px, var(--safe-bottom));
   background: #000;
   color: #fff;
  }
@@ -86,7 +86,7 @@
   min-height: 0;
  }
 
- @media (min-width: 768px) {
+ @container app (min-width: 768px) {
   .inner {
    max-width: 640px;
   }

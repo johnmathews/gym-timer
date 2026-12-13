@@ -1,5 +1,7 @@
 <script lang="ts">
  import { untrack } from "svelte";
+ import { get } from "svelte/store";
+ import { contentRotation } from "$lib/orientation";
  import { MAX_NAME_LENGTH, normalizeName, type SaveResult } from "$lib/presetStore";
 
  interface Props {
@@ -72,6 +74,13 @@
   const viewport = window.visualViewport;
   if (!viewport) return;
   const fit = () => {
+   // A rotated layout no longer lines up with the visual viewport (the keyboard opens along
+   // a side of the content, not its bottom), so it keeps the full-size sheet
+   if (get(contentRotation) !== 0) {
+    node.style.top = "";
+    node.style.height = "";
+    return;
+   }
    node.style.top = `${viewport.offsetTop}px`;
    node.style.height = `${viewport.height}px`;
   };
@@ -207,14 +216,14 @@
   max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 20px max(20px, env(safe-area-inset-bottom));
+  padding: 20px 20px max(20px, var(--safe-bottom));
   border: 1px solid #333;
   border-radius: 16px 16px 0 0;
   background: #1a1a1a;
   color: #fff;
  }
 
- @media (min-width: 768px) {
+ @container app (min-width: 768px) {
   .sheet-root {
    justify-content: center;
   }

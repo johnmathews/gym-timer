@@ -73,9 +73,9 @@
   opacity: 0.6;
  }
 
- @media (min-width: 1024px) {
+ @container app (min-width: 1024px) {
   .preset-bar {
-   font-size: clamp(1rem, 1.2vw, 1.4rem);
+   font-size: clamp(1rem, 1.2cqw, 1.4rem);
   }
 
   .chevron {

@@ -40,7 +40,7 @@
  .phase-header {
   width: 100%;
   padding: 0 24px;
-  padding-top: max(16px, env(safe-area-inset-top));
+  padding-top: max(16px, var(--safe-top));
  }
 
  .label-row {
@@ -83,7 +83,7 @@
   background: linear-gradient(to right, rgba(0, 0, 0, 0.7) 50%, rgba(0, 0, 0, 0.15) 50%);
  }
 
- @media (min-width: 768px) {
+ @container app (min-width: 768px) {
   .rep-counter {
    font-size: 2.6rem;
   }
