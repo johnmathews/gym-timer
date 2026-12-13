@@ -33,3 +33,18 @@ The pause and finished buttons were pushed off a short landscape screen, rotated
 ## 6. Not verified
 
 Behaviour on a real iPhone: the rotation, safe areas around the notch and home indicator, and the turn direction. Check after deploy.
+
+## 7. Fixes from the wrap-up review
+
+An independent code review after the merge found two defects in what shipped:
+
+- **Overlays shifted on a scrolled screen** (confirmed by test). `.viewport-root` scrolled, and it is also the containing block of the fixed overlays: through its transform when rotated, and through size containment in some Safari versions (WebKit bug 284945). After the home screen scrolled, the preset sheet opened shifted up by the scroll offset. The root is now `overflow: hidden`. The screens scroll in `.viewport-scroller`, and the sheet, reorder list and shortcuts help sit beside it. The e2e tests for this fail on the previous code, rotated and unrotated.
+- **The sheet kept a stale keyboard fit when the phone turned** (confirmed by test). The visual viewport's resize fires before the page works out the new rotation, so `fitVisualViewport` read the old one. It now also re-fits on every change of the `contentRotation` store. The test for this fails on the previous code.
+
+The review also asked for tests that were missing, now added: the −90° box position, a −90° swipe and ruler tap, a sideways drag counting as a tap while rotated, and the sheet keeping full size while rotated.
+
+## 8. What is deliberately not done
+
+- **Applying the lock before first paint** (#42). A reload with a saved lock shows the layout unrotated until hydration. The fix needs an inline head script and a CSP hash, more moving parts than a brief flash warrants for now.
+- **Detecting which way the phone turned** (#43). Both rotations assume a counter-clockwise turn. Reading `screen.orientation.angle` could fix it, but its iOS values are unverified.
+- **Following the keyboard while rotated.** The keyboard opens along a side of rotated content. The sheet keeps its full size instead; making it work around a sideways keyboard is not worth it for naming a preset.

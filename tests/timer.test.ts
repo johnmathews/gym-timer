@@ -2280,6 +2280,8 @@ test.describe("Orientation lock", () => {
     await expect(root(page)).toHaveAttribute("data-rotation", "-90");
     await expect(page.getByTestId("orientation-button")).toHaveAttribute("data-target", "landscape");
     const box = (await root(page).boundingBox())!;
+    expect(Math.round(box.x)).toBe(0);
+    expect(Math.round(box.y)).toBe(0);
     expect(Math.round(box.width)).toBe(LANDSCAPE.width);
     expect(Math.round(box.height)).toBe(LANDSCAPE.height);
     await expect(page.locator(".home")).not.toHaveCSS("display", "grid");
@@ -2333,6 +2335,79 @@ test.describe("Orientation lock", () => {
     await expect(page.getByTestId("config-card-work")).toContainText("0:30");
   });
 
+  test("a home swipe follows a portrait layout on a landscape screen", async ({ page }) => {
+    await page.setViewportSize(LANDSCAPE);
+    await seedPresets(page, THREE_PRESETS);
+    await seedLock(page, "portrait");
+    await page.goto("/");
+    await expect(root(page)).toHaveAttribute("data-rotation", "-90");
+    const dots = page.getByTestId("preset-dots").locator(".dot");
+    await expect(dots.nth(0)).toHaveClass(/active/);
+
+    // Up the screen is rightwards in the -90° content: next preset
+    const card = (await page.getByTestId("config-card-work").boundingBox())!;
+    await drag(page, card, 0, -80);
+    await expect(dots.nth(1)).toHaveClass(/active/);
+  });
+
+  test("the ruler picks the tapped value in a portrait layout on a landscape screen", async ({ page }) => {
+    await page.setViewportSize(LANDSCAPE);
+    await seedLock(page, "portrait");
+    await page.goto("/");
+    await expect(root(page)).toHaveAttribute("data-rotation", "-90");
+    await page.getByTestId("config-card-work").click();
+    await page.getByTestId("ruler-tick-30").click({ force: true });
+    await expect(page.getByTestId("config-card-work")).toContainText("0:30");
+  });
+
+  test("a drag across the screen is a tap in the rotated layout, not a skip", async ({ page }) => {
+    await seedLock(page, "landscape");
+    await page.goto("/");
+    await page.getByTestId("play-button").click();
+    await expect(page.getByTestId("phase-label")).toHaveText("Get Ready!");
+
+    // Across the screen is up or down in the rotated content: a tap, which pauses
+    const screen = (await page.getByTestId("active-screen").boundingBox())!;
+    await drag(page, screen, 80, 0);
+    await expect(page.locator(".app")).toHaveClass(/paused/);
+    await expect(page.getByTestId("phase-label")).toHaveText("Get Ready!");
+  });
+
+  test("while rotated, the preset sheet keeps its full size when the keyboard opens", async ({ page }) => {
+    await stubVisualViewport(page);
+    await seedLock(page, "landscape");
+    await page.goto("/");
+    await expect(root(page)).toHaveAttribute("data-rotation", "90");
+    await page.getByTestId("preset-bar").click();
+    await setVisualViewport(page, 500, 0);
+
+    const sizes = await page.evaluate(() => ({
+      sheet: document.getElementById("preset-sheet")!.offsetHeight,
+      root: (document.querySelector(".viewport-root") as HTMLElement).offsetHeight,
+    }));
+    expect(sizes.sheet).toBe(sizes.root);
+  });
+
+  test("turning the phone with the sheet open re-fits it to the new rotation", async ({ page }) => {
+    await stubVisualViewport(page);
+    await seedLock(page, "portrait");
+    await page.goto("/");
+    await expect(root(page)).toHaveAttribute("data-rotation", "0");
+    await page.getByTestId("preset-bar").click();
+    // The keyboard is open, so the unrotated sheet is fitted to the 500px left above it
+    await setVisualViewport(page, 500, 0);
+    await expect(page.getByTestId("preset-sheet")).toHaveCSS("height", "500px");
+
+    // The phone turns: the portrait lock now rotates the content -90°, and no viewport event follows
+    await page.setViewportSize(LANDSCAPE);
+    await expect(root(page)).toHaveAttribute("data-rotation", "-90");
+    const sizes = await page.evaluate(() => ({
+      sheet: document.getElementById("preset-sheet")!.offsetHeight,
+      root: (document.querySelector(".viewport-root") as HTMLElement).offsetHeight,
+    }));
+    expect(sizes.sheet).toBe(sizes.root);
+  });
+
   test("the orientation button is in the workout toolbar too", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("play-button").click();
@@ -2341,6 +2416,41 @@ test.describe("Orientation lock", () => {
     await button.click();
     await expect(root(page)).toHaveAttribute("data-rotation", "90");
   });
+});
+
+// The app's root box is the containing block of the fixed overlays, so it must never scroll:
+// the screens scroll in .viewport-scroller instead, and the overlays sit beside it.
+test.describe("Overlays over a scrolled screen", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  for (const [label, viewport, lock] of [
+    ["unrotated", { width: 375, height: 548 }, null],
+    ["rotated", { width: 390, height: 844 }, "landscape"],
+  ] as const) {
+    test(`the preset sheet covers the screen after the home screen scrolled (${label})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      if (lock) await page.addInitScript((l) => localStorage.setItem("timer-orientation", l), lock);
+      await page.goto("/");
+
+      const scrolled = await page.getByTestId("viewport-scroller").evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      expect(await page.getByTestId("viewport-root").evaluate((el) => el.scrollTop)).toBe(0);
+
+      await page.getByTestId("preset-bar").click();
+      const sheet = (await page.getByTestId("preset-sheet").boundingBox())!;
+      expect(Math.round(sheet.x)).toBe(0);
+      expect(Math.round(sheet.y)).toBe(0);
+      expect(Math.round(sheet.width)).toBe(viewport.width);
+      expect(Math.round(sheet.height)).toBe(viewport.height);
+    });
+  }
 });
 
 test.describe("Short landscape screens", () => {

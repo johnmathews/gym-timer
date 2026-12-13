@@ -6,7 +6,7 @@ The app uses a single-page layout centered on screen with responsive width const
 
 - **Mobile** (<768px): max-width 500px, single-column vertical layout
 - **Desktop** (768px–1023px): max-width 640px, single-column vertical layout
-- **Desktop wide** (≥1024px): full-width with responsive padding, **2-column grid** (`minmax(0, 9fr) minmax(0, 11fr)`, roughly 45/55) — config cards with the preset dots and name below them on the left, total time + play button on the right, all elements scale with viewport
+- **Desktop wide** (≥1024px): full-width with responsive padding, **2-column grid** (`minmax(0, 9fr) minmax(0, 11fr)`, roughly 45/55) — config cards with the preset dots and name below them on the left, total time + play button on the right, all elements scale with the app container
 - **Phone landscape** (<500px height): full-width 2-column grid (`minmax(0, 1fr)`) with compressed card sizes
 
 On narrow screens, the layout is a vertical flex column with three sections:

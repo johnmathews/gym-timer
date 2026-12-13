@@ -686,6 +686,8 @@
  data-rotation={rotation}
  bind:this={viewportRoot}
 >
+<!-- The screens scroll in here; the overlays below sit beside it, so a scrolled screen does not move them -->
+<div class="viewport-scroller" data-testid="viewport-scroller">
 <main
  class="app"
  class:finished={isFinished}
@@ -858,6 +860,8 @@
    </div>
   </div>
  {/if}
+</main>
+</div>
  {#if presetSheetOpen}
   <PresetSheet
    activeName={activePreset?.name ?? null}
@@ -876,7 +880,6 @@
   <PresetList {presets} error={reorderError} onmove={handlePresetMove} onclose={closePresetOverlays} />
  {/if}
  <KeyboardShortcuts open={showShortcuts} onclose={() => (showShortcuts = false)} />
-</main>
 </div>
 
 <style>
@@ -897,8 +900,10 @@
   left: 0;
   width: 100%;
   height: 100dvh;
-  overflow-x: hidden;
-  overflow-y: auto;
+  /* It does not scroll itself: it is the containing block of the fixed overlays (through its
+     transform when rotated, and size containment in some Safari versions), so a scroll offset
+     here would shift them. The screens scroll in .viewport-scroller instead. */
+  overflow: hidden;
   container: app / size;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -929,6 +934,12 @@
   --safe-right: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-right, 0px);
   --safe-left: env(safe-area-inset-bottom, 0px);
+ }
+
+ .viewport-scroller {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
  }
 
  .toolbar-group {
