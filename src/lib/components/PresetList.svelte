@@ -73,6 +73,8 @@
   align-items: center;
   padding-top: max(12px, var(--safe-top));
   padding-bottom: max(12px, var(--safe-bottom));
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
   background: #000;
   color: #fff;
  }

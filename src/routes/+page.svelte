@@ -1056,7 +1056,8 @@
  .app.finished,
  .app.paused {
   max-width: none;
-  padding: 0;
+  /* The background runs edge to edge; the content keeps clear of the notch and rounded corners */
+  padding: 0 var(--safe-right) 0 var(--safe-left);
  }
 
  .app.getReady {

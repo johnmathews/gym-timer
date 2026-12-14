@@ -34,7 +34,13 @@ This reuses the same grid pattern as the phone landscape layout but with larger 
 
 The full-screen background color provides an unmistakable visual signal of the current phase — visible from across the gym.
 
-The fixed app box (`.viewport-root`) also carries the state's color, from `screenColor()` in `src/lib/timer.ts`, with no transition. iOS Safari 26 tints the status bar and home indicator strips from the first full-width fixed element at the screen's edge. When that element has no background color of its own, Safari samples it once and keeps the result. Before this rule, the box was transparent, so the strips kept the Get Ready yellow through the whole workout. They show as yellow bands on the left and right when the phone is held sideways with the landscape lock on. `.app` still fades between colors; the box underneath snaps.
+### Safe areas
+
+The page draws into the safe areas (`viewport-fit=cover` in `app.html`), so the phase color fills the whole screen, including the strips beside the notch in landscape and behind the status bar and home indicator. Without it, iOS paints those strips itself. It also does not repaint them when the phase changes, only when the phone turns, so they kept the Get Ready yellow through the work phase.
+
+- Workout screens: the background runs edge to edge, and `.app` pads its content by `var(--safe-left)` and `var(--safe-right)`. The toolbar takes the top inset and the controls the bottom one.
+- The ruler picker, the reorder list and the preset sheet keep their text and buttons inside the insets the same way.
+- The fixed app box (`.viewport-root`) also carries the state's color, from `screenColor()` in `src/lib/timer.ts`, with no transition. Safari 26 tints its own bars from the first full-width fixed element at the edge, which matters in a Safari tab.
 
 ## Text Selection
 
@@ -81,7 +87,7 @@ Three responsive breakpoints. They are container queries on the app's root box (
 
 - Fullscreen button is hidden when running as an installed PWA (already fullscreen)
 - Detected via `navigator.standalone` (iOS) or `display-mode: standalone` media query
-- Safe area insets respected via the `--safe-*` variables, which carry `env(safe-area-inset-*)` remapped to the content's sides when the layout is rotated (see [orientation.md](orientation.md))
+- The page draws into the safe areas (`viewport-fit=cover`); content keeps clear of them via the `--safe-*` variables, which carry `env(safe-area-inset-*)` remapped to the content's sides when the layout is rotated (see [orientation.md](orientation.md) and [Safe areas](#safe-areas))
 
 ## Orientation Button
 

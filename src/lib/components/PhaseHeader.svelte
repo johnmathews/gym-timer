@@ -39,8 +39,8 @@
 <style>
  .phase-header {
   width: 100%;
-  padding: 0 24px;
-  padding-top: max(16px, var(--safe-top));
+  /* The toolbar above it already keeps clear of the top inset */
+  padding: 16px 24px 0;
  }
 
  .label-row {

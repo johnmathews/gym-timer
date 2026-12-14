@@ -2600,3 +2600,70 @@ test.describe("Screen edge colour", () => {
     });
   }
 });
+
+// iOS paints the safe areas itself unless the page opts in with viewport-fit=cover, and it does
+// not repaint them when the phase colour changes. Chromium reports no insets, so these tests set
+// the --safe-* variables to an iPhone's landscape insets.
+test.describe("Safe areas", () => {
+  const screen = { width: 852, height: 393 };
+  const inset = { left: 59, right: 59, bottom: 21 };
+
+  async function withLandscapeInsets(page: Page): Promise<void> {
+    await page.setViewportSize(screen);
+    await page.clock.install();
+    await page.goto("/");
+    await page.addStyleTag({
+      content: `.viewport-root { --safe-left: ${inset.left}px !important; --safe-right: ${inset.right}px !important; --safe-bottom: ${inset.bottom}px !important; }`,
+    });
+  }
+
+  test("the page draws into the safe areas", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+  });
+
+  test("the workout colour runs edge to edge while its content keeps clear of the insets", async ({ page }) => {
+    await withLandscapeInsets(page);
+    await page.getByTestId("play-button").click();
+    await page.clock.fastForward(11000);
+    await expect(page.getByTestId("phase-label")).toHaveText("Work");
+
+    const app = (await page.locator(".app").boundingBox())!;
+    expect(app.x).toBe(0);
+    expect(app.width).toBe(screen.width);
+    const edgeOwner = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".app") !== null, [2, screen.height / 2]);
+    expect(edgeOwner).toBe(true);
+
+    const buttons = page.locator(".active-toolbar button");
+    expect((await buttons.first().boundingBox())!.x).toBeGreaterThanOrEqual(inset.left);
+    const last = (await buttons.last().boundingBox())!;
+    expect(last.x + last.width).toBeLessThanOrEqual(screen.width - inset.right);
+    expect((await page.getByTestId("phase-label").boundingBox())!.x).toBeGreaterThanOrEqual(inset.left);
+    const rep = (await page.getByTestId("rep-counter").boundingBox())!;
+    expect(rep.x + rep.width).toBeLessThanOrEqual(screen.width - inset.right);
+  });
+
+  test("the ruler picker's labels and button keep clear of the insets", async ({ page }) => {
+    await withLandscapeInsets(page);
+    await page.getByTestId("config-card-work").click();
+    await expect(page.getByTestId("ruler-picker")).toBeVisible();
+    expect((await page.locator(".header-label").boundingBox())!.x).toBeGreaterThanOrEqual(inset.left);
+    const value = (await page.locator(".header-value").boundingBox())!;
+    expect(value.x + value.width).toBeLessThanOrEqual(screen.width - inset.right);
+    expect((await page.locator(".cancel-btn").boundingBox())!.x).toBeGreaterThanOrEqual(inset.left);
+    const tickText = page.locator(".tick-text").first();
+    const textStart = await tickText.evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft));
+    expect(textStart).toBeGreaterThanOrEqual(inset.left);
+  });
+
+  test("the phase header does not add the top inset a second time", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.clock.install();
+    await page.goto("/");
+    await page.addStyleTag({ content: ".viewport-root { --safe-top: 59px !important; }" });
+    await page.getByTestId("play-button").click();
+    const toolbar = (await page.locator(".active-toolbar").boundingBox())!;
+    expect(toolbar.height).toBeGreaterThanOrEqual(59);
+    expect(await page.locator(".phase-header").evaluate((el) => getComputedStyle(el).paddingTop)).toBe("16px");
+  });
+});
