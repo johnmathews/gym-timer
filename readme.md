@@ -60,7 +60,7 @@ E2e tests import `test` and `expect` from `tests/fixtures.ts`, whose `page.goto`
 
 - [Timer engine](docs/timer-engine.md): phases, the wall-clock timeline, pause/resume and skipping
 - [Audio](docs/audio.md): sound cues, volume and iOS audio-session handling
-- [Design](docs/design.md): layout, colours, gestures, the preset bar and sheet, and keyboard shortcuts
+- [Design](docs/design.md): layout, colours, safe areas, text selection, gestures, the preset bar and sheet, and keyboard shortcuts
 - [Presets](docs/presets.md): on-device preset storage, cycling, editing and test seeding
 - [Slider scales](docs/slider-scales.md): the value steps used by the Work, Rest and Repeat pickers
 - [Wake lock](docs/wake-lock.md): keeping the screen on during a workout
