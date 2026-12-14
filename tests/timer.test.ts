@@ -2516,3 +2516,87 @@ test.describe("Orientation lock on desktop", () => {
     await expect(page.getByTestId("viewport-root")).toHaveAttribute("data-rotation", "0");
   });
 });
+
+test.describe("Text selection", () => {
+  async function dragAcross(page: Page, testId: string): Promise<string> {
+    const box = (await page.getByTestId(testId).boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, y, { steps: 5 });
+    await page.mouse.move(box.x + box.width - 2, y, { steps: 5 });
+    await page.mouse.up();
+    return page.evaluate(() => window.getSelection()?.toString() ?? "");
+  }
+
+  test("dragging over the paused timer selects no text", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await page.getByTestId("play-button").click();
+    await page.getByTestId("active-screen").click();
+    await expect(page.locator(".app")).toHaveClass(/paused/);
+    expect(await dragAcross(page, "countdown-time")).toBe("");
+    expect(await dragAcross(page, "phase-label")).toBe("");
+  });
+
+  test("dragging over the home screen selects no text", async ({ page }) => {
+    await page.goto("/");
+    expect(await dragAcross(page, "total-time")).toBe("");
+    expect(await dragAcross(page, "config-card-work")).toBe("");
+  });
+
+  test("the preset name field can still be selected and edited", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("preset-bar").click();
+    const input = page.getByTestId("preset-name-input");
+    expect(await input.evaluate((el) => getComputedStyle(el).userSelect)).toBe("text");
+    await input.selectText();
+    expect(await input.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBeGreaterThan(0);
+    await input.pressSequentially("Hangs");
+    await expect(input).toHaveValue("Hangs");
+  });
+});
+
+// iOS Safari 26 tints the status bar and home indicator strips from the fixed app box, and keeps
+// a stale sample when that box has no background colour of its own (docs/design.md)
+test.describe("Screen edge colour", () => {
+  const rootColor = (page: Page) => page.getByTestId("viewport-root").evaluate((el) => getComputedStyle(el).backgroundColor);
+
+  for (const lock of ["none", "landscape"] as const) {
+    test(`the fixed app box carries each phase's colour (lock: ${lock})`, async ({ page }) => {
+      await page.setViewportSize({ width: 393, height: 852 });
+      if (lock === "landscape") await page.addInitScript(() => localStorage.setItem("timer-orientation", "landscape"));
+      await page.clock.install();
+      await page.goto("/");
+      await page.getByTestId("config-card-repeat").click();
+      await page.getByTestId("ruler-tick-2").click({ force: true });
+      await page.getByTestId("config-card-work").click();
+      await page.getByTestId("ruler-tick-5").click({ force: true });
+      await page.getByTestId("config-card-rest").click();
+      await page.getByTestId("ruler-tick-5").click({ force: true });
+      expect(await rootColor(page)).toBe("rgb(0, 0, 0)");
+
+      await page.getByTestId("play-button").click();
+      await expect(page.getByTestId("phase-label")).toHaveText("Get Ready!");
+      expect(await rootColor(page)).toBe("rgb(255, 186, 8)");
+
+      await page.clock.fastForward(11000);
+      await expect(page.getByTestId("phase-label")).toHaveText("Work");
+      expect(await rootColor(page)).toBe("rgb(46, 204, 113)");
+
+      await page.getByTestId("active-screen").click();
+      await expect(page.locator(".app")).toHaveClass(/paused/);
+      expect(await rootColor(page)).toBe("rgb(0, 0, 0)");
+      await page.getByTestId("active-screen").click();
+      await expect(page.locator(".app")).toHaveClass(/work/);
+
+      await page.clock.fastForward(5000);
+      await expect(page.getByTestId("phase-label")).toHaveText("Rest");
+      expect(await rootColor(page)).toBe("rgb(255, 186, 8)");
+
+      await page.clock.fastForward(11000);
+      await expect(page.locator(".app")).toHaveClass(/finished/);
+      expect(await rootColor(page)).toBe("rgb(0, 188, 212)");
+    });
+  }
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { formatTime, totalSeconds, createTimer, GET_READY_DURATION, getMasterVolume, setMasterVolume, MAX_VOLUME, initVolume, toggleMute, playFinishSound, playRestStartSound, playWorkStartSound, playPauseSound, playResumeSound, playCountdownDing, resetAudioContext, resumeAudioContext, warmAudioContext, startKeepAlive, stopKeepAlive } from "./timer";
+import { formatTime, totalSeconds, createTimer, GET_READY_DURATION, getMasterVolume, setMasterVolume, MAX_VOLUME, initVolume, toggleMute, playFinishSound, playRestStartSound, playWorkStartSound, playPauseSound, playResumeSound, playCountdownDing, resetAudioContext, resumeAudioContext, warmAudioContext, startKeepAlive, stopKeepAlive, screenColor } from "./timer";
 import { get } from "svelte/store";
 
 describe("formatTime", () => {
@@ -2114,5 +2114,23 @@ describe("playPauseSound / playResumeSound with compressor", () => {
     mockCtx.state = "suspended";
     playResumeSound();
     expect(mockCtx.resume).toHaveBeenCalled();
+  });
+});
+
+describe("screenColor", () => {
+  it("is black on the home screen and while paused, whatever the phase", () => {
+    expect(screenColor("idle", "work")).toBe("#000000");
+    expect(screenColor("paused", "work")).toBe("#000000");
+    expect(screenColor("paused", "rest")).toBe("#000000");
+  });
+
+  it("is yellow for get ready and rest, green for work", () => {
+    expect(screenColor("running", "getReady")).toBe("#ffba08");
+    expect(screenColor("running", "rest")).toBe("#ffba08");
+    expect(screenColor("running", "work")).toBe("#2ecc71");
+  });
+
+  it("is the finished flash's last colour once finished", () => {
+    expect(screenColor("finished", "work")).toBe("#00bcd4");
   });
 });

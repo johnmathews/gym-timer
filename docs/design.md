@@ -34,6 +34,12 @@ This reuses the same grid pattern as the phone landscape layout but with larger 
 
 The full-screen background color provides an unmistakable visual signal of the current phase — visible from across the gym.
 
+The fixed app box (`.viewport-root`) also carries the state's color, from `screenColor()` in `src/lib/timer.ts`, with no transition. iOS Safari 26 tints the status bar and home indicator strips from the first full-width fixed element at the screen's edge. When that element has no background color of its own, Safari samples it once and keeps the result. Before this rule, the box was transparent, so the strips kept the Get Ready yellow through the whole workout. They show as yellow bands on the left and right when the phone is held sideways with the landscape lock on. `.app` still fades between colors; the box underneath snaps.
+
+## Text Selection
+
+No text on screen can be selected: `body` sets `user-select: none` and `-webkit-touch-callout: none`, so a finger dragging over the paused timer highlights nothing. Inputs and textareas opt back in with `user-select: text`, because the preset name field needs selection to place the caret and edit.
+
 ## Typography
 
 - Time displays (countdown, total time, config card values) use `"Bebas Neue", sans-serif` — a tall, condensed, heavy font served from the app itself (`static/fonts/`, linked in `src/app.html`), so the page makes no request to a font host
