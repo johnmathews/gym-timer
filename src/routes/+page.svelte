@@ -14,6 +14,7 @@
   startKeepAlive,
   stopKeepAlive,
   toggleMute,
+  screenColor,
  } from "$lib/timer";
  import { log } from "$lib/logger";
  import {
@@ -254,6 +255,11 @@
  const isGetReady = $derived(isRunning && $phase === "getReady");
  const isWork = $derived(isRunning && $phase === "work");
  const isRest = $derived(isRunning && $phase === "rest");
+ // iOS Safari 26 tints the status bar and home indicator strips from the fixed app box. A box
+ // with no background colour of its own is sampled once and kept, which left the Get Ready
+ // yellow on those strips for the rest of the workout. Giving the box the phase colour, with
+ // no transition, keeps the strips in step.
+ const edgeColor = $derived(screenColor($status, $phase));
 
  let swipeStartX = 0;
  let swipeStartY = 0;
@@ -684,6 +690,7 @@
  class:rotate-ccw={rotation === -90}
  data-testid="viewport-root"
  data-rotation={rotation}
+ style:background-color={edgeColor}
  bind:this={viewportRoot}
 >
 <!-- The screens scroll in here; the overlays below sit beside it, so a scrolled screen does not move them -->
@@ -955,6 +962,16 @@
   color: #fff;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  /* Nothing on screen is worth copying, and a finger dragging over the timer would select it */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+ }
+
+ /* Text fields still need selection to place the caret and edit */
+ :global(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
  }
 
  @container app (min-width: 768px) {

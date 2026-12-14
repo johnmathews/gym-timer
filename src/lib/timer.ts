@@ -62,6 +62,17 @@ export function initVolume(): void {
   }
 }
 
+/**
+ * The screen's background colour for a timer state: the colour the page itself paints, and the
+ * one +page.svelte puts on the fixed app box so iOS Safari tints the status bar and home
+ * indicator strips to match (see docs/design.md).
+ */
+export function screenColor(status: TimerStatus, phase: TimerPhase): string {
+  if (status === "finished") return "#00bcd4";
+  if (status !== "running") return "#000000";
+  return phase === "work" ? "#2ecc71" : "#ffba08";
+}
+
 export function formatTime(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
