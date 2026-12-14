@@ -198,6 +198,8 @@
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
  }
 
  .backdrop {

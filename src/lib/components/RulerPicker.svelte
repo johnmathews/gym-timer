@@ -133,7 +133,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 60px 24px 24px;
+  padding: 60px max(24px, var(--safe-right)) 24px max(24px, var(--safe-left));
   border: none;
   cursor: pointer;
   flex-shrink: 0;
@@ -208,8 +208,8 @@
  .tick-text {
   font-size: 0.85rem;
   color: #666;
-  width: 50px;
-  padding-left: 16px;
+  width: calc(34px + max(16px, var(--safe-left)));
+  padding-left: max(16px, var(--safe-left));
   flex-shrink: 0;
  }
 
@@ -217,7 +217,7 @@
   flex: 1;
   height: 1px;
   background: #333;
-  margin-right: 16px;
+  margin-right: max(16px, var(--safe-right));
  }
 
  .tick-label .tick-line {
@@ -227,8 +227,7 @@
  .bottom-bar {
   display: flex;
   align-items: center;
-  padding: 12px 16px;
-  padding-bottom: max(12px, var(--safe-bottom));
+  padding: 12px max(16px, var(--safe-right)) max(12px, var(--safe-bottom)) max(16px, var(--safe-left));
   flex-shrink: 0;
  }
 

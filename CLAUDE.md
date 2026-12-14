@@ -25,7 +25,7 @@
 - `src/lib/timer.test.ts` — 136 unit tests
 - `src/lib/presetStore.test.ts` — 51 preset store unit tests
 - `src/lib/orientation.test.ts` — 22 orientation unit tests
-- `tests/timer.test.ts` — 175 e2e tests (Playwright)
+- `tests/timer.test.ts` — 179 e2e tests (Playwright)
 - `tests/fixtures.ts` — the `test`/`expect` every e2e test imports; its `page.goto`/`page.reload` wait for hydration
 - `docs/` — detailed docs (timer engine, audio, slider scales, wake lock, design, presets, orientation)
 
@@ -34,7 +34,7 @@
 - Sounds: bell on work start, descending chime on rest start, countdown dings at 5/4/3/2/1 (including during work when rest=0), fanfare on finish
 - Pause/resume: subtle toggle sounds, tap screen to resume (no resume button)
 - Background colors: getReady/rest = yellow `#FFBA08`, work = green `#2ECC71`, paused = black, finished = 4-color flash (red/yellow/green/cyan, ~11.5s)
-- The fixed `.viewport-root` carries the same color (`screenColor()`), so iOS Safari tints the status bar and home indicator strips to match; see `docs/design.md`
+- The page draws into the safe areas (`viewport-fit=cover`), so the phase color fills the whole screen; content keeps clear with `var(--safe-*)` padding. `.viewport-root` also carries the color (`screenColor()`); see `docs/design.md`
 - No text is selectable (`user-select: none` on `body`); inputs and textareas opt back in
 - Swipe back to work segment inserts a getReady countdown before it
 - Desktop keyboard shortcuts: Space/Enter (play/pause/resume), Left/Right (skip segment when active, cycle preset when idle), Up/Down (add/remove rep), R (restart workout), H (home when paused/finished), P (preset sheet when idle), M (mute), F (fullscreen), Esc (close overlay/home from any workout state), ? (shortcuts help modal)

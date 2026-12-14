@@ -19,6 +19,15 @@ Sources: [Safari 26 status bar tinting](https://www.febbbi.com/en/article/safari
 - `screenColor(status, phase)` in `timer.ts` returns each state's color, and `.viewport-root` gets it as an inline `background-color` with no transition. `.app` keeps its one-second fade on top.
 - `body` sets `user-select: none` and `-webkit-touch-callout: none`. Inputs and textareas opt back in so the preset name field stays editable.
 
-## 4. Unverified
+## 4. First fix only partly worked
 
-No iOS device or simulator was available. The tests prove that the box carries the right color in every state, rotated or not. They cannot prove that Safari re-samples the box when its color changes. That needs a check on the phone after deploy. If the bands persist, the next step is to re-create the box element on a phase change, which the same sources report forces a fresh sample.
+On the phone, after #45 deployed, the bands were still yellow at first and turned green only once the phone was rotated. The screenshots showed iOS itself in landscape, not the app's rotation. The bands were the landscape safe areas beside the notch. The page did not draw there (no `viewport-fit=cover`), so iOS painted them and repainted only on rotation. The box's color was right; iOS just did not look again.
+
+## 5. Second fix
+
+- `viewport-fit=cover` in `app.html`: the page owns every pixel, so no strip is left for iOS to paint.
+- The workout screens pad their content by `--safe-left` and `--safe-right`, and the ruler picker, reorder list and preset sheet do the same. Their `--safe-*` rules were already written for real insets, but the insets were 0 until now.
+- The phase header no longer adds the top inset; the toolbar above it already does. Otherwise, with real insets, it would have been counted twice in portrait.
+- E2e tests set the `--safe-*` variables to an iPhone's landscape insets, since Chromium reports none. They check that the color reaches the screen edge and that the content stays inside the insets.
+
+Still to confirm on the phone: the bands are gone from the first work phase without rotating, and in portrait the toolbar sits below the status bar.
