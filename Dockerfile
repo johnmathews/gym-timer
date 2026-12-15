@@ -1,5 +1,7 @@
-# Stage 1: Build the static site
-FROM node:22-alpine AS build
+# Stage 1: Build the static site. The output is plain HTML/JS, the same on every platform, so this
+# stage runs once on the build machine's own platform; only the nginx stage is per-platform. Under
+# QEMU emulation, npm ci for arm64 hung on GitHub's runners.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 
 WORKDIR /app
 

@@ -44,6 +44,8 @@ jobs:
     # Publishes only after `test` passes: the home server auto-deploys :latest
     # (What's Up Docker), so a red commit must never reach the registry. PRs do not publish.
     needs: test
+    # A hung build fails here instead of running for GitHub's default of 6 hours
+    timeout-minutes: 20
     if: github.event_name != 'pull_request' || github.head_ref == 'chore/dependency-updates'  # TEMP: prove the new actions; revert before merge
     runs-on: ubuntu-latest
     permissions:
