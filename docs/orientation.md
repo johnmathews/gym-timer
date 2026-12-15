@@ -21,7 +21,7 @@ iPhone Safari does not implement `screen.orientation.lock()`, as a web page or a
   - `rotate(90deg) translateY(-100%)`: the content's top runs along the screen's right edge;
   - `rotate(-90deg) translateX(-100%)`: the content's top runs along the screen's left edge.
 - **Container, not viewport:** the wrapper is a size container named `app`. Media queries and viewport units read the screen, which is wrong while rotated, so every width breakpoint is `@container app (...)` and every size uses `cqw`/`cqh`. Only `@media (hover: hover)` stays a media query.
-- **Safe areas:** the wrapper sets `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left` from `env(safe-area-inset-*)`, remapped to the content's own sides when rotated. Components use these variables, never `env()` directly.
+- **Safe areas:** the wrapper sets `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left` from `env(safe-area-inset-*)`, remapped to the content's own sides when rotated. Components use these variables, never `env()` directly. The insets are non-zero only because `app.html` sets `viewport-fit=cover`, so the page draws under the status bar, the home indicator and the notch; see [Safe areas](design.md#safe-areas).
 - **Scrolling:** the wrapper never scrolls (`overflow: hidden`). The screens scroll inside it, in `.viewport-scroller`.
 - **Fixed overlays** (preset sheet, reorder list, shortcuts) sit inside the wrapper, beside the scroller. The wrapper is their containing block (through its transform when rotated, and size containment in some Safari versions), so they rotate with the content, and a scrolled screen does not move them. The picker replaces the screen, so it lives in the scroller.
 

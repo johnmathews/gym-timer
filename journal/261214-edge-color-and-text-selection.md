@@ -31,3 +31,14 @@ On the phone, after #45 deployed, the bands were still yellow at first and turne
 - E2e tests set the `--safe-*` variables to an iPhone's landscape insets, since Chromium reports none. They check that the color reaches the screen edge and that the content stays inside the insets.
 
 Still to confirm on the phone: the bands are gone from the first work phase without rotating, and in portrait the toolbar sits below the status bar.
+
+## 6. Outcome
+
+- **Confirmed:** #46 deployed (the infra VM picked up the image from `679a0e2` on its own), and the user reported that it works on the phone.
+- **Wrap-up:** the code comments that still gave the first theory (the box colour keeps the strips in step) now say what fixed it. `docs/orientation.md` now says the `--safe-*` insets are non-zero only because of `viewport-fit=cover`.
+
+## 7. What is deliberately not done
+
+- **One source for the phase colours.** They live in `.app`'s CSS classes and in `screenColor()`. Driving `.app` from `screenColor()` would mean reworking the finished flash animation; it was not worth it for four colours.
+- **The `.viewport-root` colour stays** after `viewport-fit=cover` made it unnecessary in the home-screen app. It still matters in a Safari tab, where Safari 26 tints its own bars from that box. This is `strongly supported` by the sources in §2, not tested on a device.
+- **No iOS check in CI.** The e2e tests run in Chromium, which has no safe areas, so they set `--safe-*` themselves. They guard the conditions (`viewport-fit=cover`, padding, edge-to-edge colour), not iOS's own painting.

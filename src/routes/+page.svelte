@@ -255,10 +255,10 @@
  const isGetReady = $derived(isRunning && $phase === "getReady");
  const isWork = $derived(isRunning && $phase === "work");
  const isRest = $derived(isRunning && $phase === "rest");
- // iOS Safari 26 tints the status bar and home indicator strips from the fixed app box. A box
- // with no background colour of its own is sampled once and kept, which left the Get Ready
- // yellow on those strips for the rest of the workout. Giving the box the phase colour, with
- // no transition, keeps the strips in step.
+ // The page draws into the safe areas (viewport-fit=cover), so .app's colour fills the screen.
+ // The fixed app box carries the phase colour too, with no transition: Safari 26 tints its own
+ // bars in a browser tab from the first full-width fixed element, and a box with no colour of
+ // its own is sampled once and kept (docs/design.md, Safe areas).
  const edgeColor = $derived(screenColor($status, $phase));
 
  let swipeStartX = 0;

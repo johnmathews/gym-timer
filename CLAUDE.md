@@ -34,8 +34,6 @@
 - Sounds: bell on work start, descending chime on rest start, countdown dings at 5/4/3/2/1 (including during work when rest=0), fanfare on finish
 - Pause/resume: subtle toggle sounds, tap screen to resume (no resume button)
 - Background colors: getReady/rest = yellow `#FFBA08`, work = green `#2ECC71`, paused = black, finished = 4-color flash (red/yellow/green/cyan, ~11.5s)
-- The page draws into the safe areas (`viewport-fit=cover`), so the phase color fills the whole screen; content keeps clear with `var(--safe-*)` padding. `.viewport-root` also carries the color (`screenColor()`); see `docs/design.md`
-- No text is selectable (`user-select: none` on `body`); inputs and textareas opt back in
 - Swipe back to work segment inserts a getReady countdown before it
 - Desktop keyboard shortcuts: Space/Enter (play/pause/resume), Left/Right (skip segment when active, cycle preset when idle), Up/Down (add/remove rep), R (restart workout), H (home when paused/finished), P (preset sheet when idle), M (mute), F (fullscreen), Esc (close overlay/home from any workout state), ? (shortcuts help modal)
 - Home screen preset cycling: swipe left/right (touch), two-finger swipe (trackpad) or Left/Right arrow keys (desktop) to cycle through presets with dot indicator
@@ -45,6 +43,8 @@
 - `.viewport-root` never scrolls: screens scroll in `.viewport-scroller`, and fixed overlays (sheet, reorder list, shortcuts) sit beside it
 - Write breakpoints as `@container app (...)`, sizes as `cqw`/`cqh`, insets as `var(--safe-*)`; never `@media` widths, `vw`/`vh` or `env(safe-area-inset-*)`
 - Read pointer positions with `pointerInContent(e)` (and boxes with `toContentRect`), never raw `clientX`/`clientY`
+- The page draws into the safe areas (`viewport-fit=cover`), so the phase color fills the whole screen; content keeps clear with `var(--safe-*)` padding. `.viewport-root` also carries the color (`screenColor()`); see `docs/design.md`
+- No text is selectable (`user-select: none` on `body`); inputs and textareas opt back in
 
 ## Presets
 - Presets live only on the device, in `localStorage` key `timer-presets` (versioned JSON envelope); see `docs/presets.md`
