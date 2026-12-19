@@ -91,7 +91,7 @@ Three responsive breakpoints. They are container queries on the app's root box (
 
 ## Orientation Button
 
-On touch devices both top toolbars show a phone-outline button that locks the app to portrait or landscape. The icon shows the orientation a tap switches to. See [orientation.md](orientation.md).
+Switched off: no toolbar shows it, and the phone turns the app itself. When the [orientation lock](orientation.md) is on, both top toolbars on touch devices show a phone-outline button that locks the app to portrait or landscape. The icon shows the orientation a tap switches to.
 
 ## Skip/Rewind Controls
 

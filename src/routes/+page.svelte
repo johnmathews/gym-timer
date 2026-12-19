@@ -48,6 +48,7 @@
   contentRotation,
   displayedOrientation,
   loadOrientationLock,
+  orientationLockEnabled,
   pointerInContent,
   rotationFor,
   saveOrientationLock,
@@ -121,8 +122,9 @@
   }
  });
 
- // Orientation lock (see $lib/orientation). Only touch devices offer it: a desktop
- // screen does not turn, so a rotated layout there would only be sideways.
+ // Orientation lock (see $lib/orientation). It is switched off (ORIENTATION_LOCK_ENABLED), so
+ // the phone turns the app itself. When on, only touch devices offer it: a desktop screen
+ // does not turn, so a rotated layout there would only be sideways.
  let orientationSupported = $state(false);
  let orientationLock: Orientation | null = $state(null);
  let actualOrientation: Orientation = $state("portrait");
@@ -155,7 +157,7 @@
  }
 
  onMount(() => {
-  orientationSupported = window.matchMedia("(pointer: coarse)").matches;
+  orientationSupported = orientationLockEnabled() && window.matchMedia("(pointer: coarse)").matches;
   const landscapeQuery = window.matchMedia("(orientation: landscape)");
   actualOrientation = landscapeQuery.matches ? "landscape" : "portrait";
   if (orientationSupported) orientationLock = loadOrientationLock();

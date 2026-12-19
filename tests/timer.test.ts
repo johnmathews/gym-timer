@@ -1,6 +1,14 @@
 import { type Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
+// The orientation lock is switched off in the app (ORIENTATION_LOCK_ENABLED in
+// src/lib/orientation.ts). Tests of the lock turn it back on with this window flag.
+async function enableOrientationLock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as Record<string, unknown>).__timerOrientationLock = true;
+  });
+}
+
 test.describe("Timer", () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.install();
@@ -2195,8 +2203,52 @@ test.describe("Preset bar placement", () => {
   });
 });
 
-// Orientation lock: on touch devices the app rotates its own layout when the chosen
-// orientation differs from the screen's (iPhone Safari cannot lock the screen).
+// The lock is switched off: a phone shows no orientation button, and the app never rotates
+// its own layout, so the phone turns the app the way it turns any other.
+test.describe("Orientation lock switched off", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  test("a phone shows no orientation button on the home screen", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("config-card-work")).toBeVisible();
+    await expect(page.getByTestId("orientation-button")).toHaveCount(0);
+    await expect(page.getByTestId("viewport-root")).toHaveAttribute("data-rotation", "0");
+  });
+
+  test("a phone shows no orientation button in the workout toolbar", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("play-button").click();
+    await expect(page.locator(".active-toolbar")).toBeVisible();
+    await expect(page.getByTestId("orientation-button")).toHaveCount(0);
+  });
+
+  test("a lock stored before the switch-off is ignored", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("timer-orientation", "landscape"));
+    await page.goto("/");
+    await expect(page.getByTestId("config-card-work")).toBeVisible();
+    await expect(page.getByTestId("viewport-root")).toHaveAttribute("data-rotation", "0");
+    await expect(page.getByTestId("orientation-button")).toHaveCount(0);
+  });
+
+  test("turning the phone lays the app out for the new screen, unrotated", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("timer-orientation", "portrait"));
+    await page.goto("/");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const root = page.getByTestId("viewport-root");
+    await expect(root).toHaveAttribute("data-rotation", "0");
+    const box = await root.boundingBox();
+    expect(box?.width).toBeCloseTo(844, 0);
+    expect(box?.height).toBeCloseTo(390, 0);
+  });
+});
+
+// Orientation lock (switched off; these tests turn it on): on touch devices the app rotates
+// its own layout when the chosen orientation differs from the screen's (iPhone Safari cannot
+// lock the screen).
 test.describe("Orientation lock", () => {
   const PORTRAIT = { width: 390, height: 844 };
   const LANDSCAPE = { width: 844, height: 390 };
@@ -2205,6 +2257,7 @@ test.describe("Orientation lock", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.clock.install();
+    await enableOrientationLock(page);
   });
 
   async function seedLock(page: Page, lock: "portrait" | "landscape"): Promise<void> {
@@ -2433,7 +2486,10 @@ test.describe("Overlays over a scrolled screen", () => {
   ] as const) {
     test(`the preset sheet covers the screen after the home screen scrolled (${label})`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      if (lock) await page.addInitScript((l) => localStorage.setItem("timer-orientation", l), lock);
+      if (lock) {
+        await enableOrientationLock(page);
+        await page.addInitScript((l) => localStorage.setItem("timer-orientation", l), lock);
+      }
       await page.goto("/");
 
       const scrolled = await page.getByTestId("viewport-scroller").evaluate((el) => {
@@ -2499,6 +2555,7 @@ test.describe("Short landscape screens", () => {
   test("a rotated landscape layout keeps the pause and finished buttons on screen", async ({ page }) => {
     const screen = { width: 390, height: 844 };
     await page.setViewportSize(screen);
+    await enableOrientationLock(page);
     await page.addInitScript(() => localStorage.setItem("timer-orientation", "landscape"));
     await page.goto("/");
     await expect(page.getByTestId("viewport-root")).toHaveAttribute("data-rotation", "90");
@@ -2508,6 +2565,8 @@ test.describe("Short landscape screens", () => {
 
 test.describe("Orientation lock on desktop", () => {
   test("a mouse-driven screen has no orientation button and ignores a stored lock", async ({ page }) => {
+    // Even with the lock on, a desktop does not offer it
+    await enableOrientationLock(page);
     await page.addInitScript(() => localStorage.setItem("timer-orientation", "portrait"));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");

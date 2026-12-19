@@ -19,6 +19,21 @@ export type Rotation = 0 | 90 | -90;
 
 export const ORIENTATION_STORAGE_KEY = "timer-orientation";
 
+/**
+ * The orientation lock is switched off: the phone turns the app itself, as it does other
+ * apps, and the page shows no orientation button. The code stays so the feature can come
+ * back by setting this to true.
+ */
+export const ORIENTATION_LOCK_ENABLED = false;
+
+/** The window flag e2e tests set to run the switched-off lock. Users never set it. */
+export const ORIENTATION_LOCK_TEST_FLAG = "__timerOrientationLock";
+
+/** Whether the page offers the lock: the switch above, or the test flag on `scope`. */
+export function orientationLockEnabled(scope: object = globalThis): boolean {
+  return ORIENTATION_LOCK_ENABLED || (scope as Record<string, unknown>)[ORIENTATION_LOCK_TEST_FLAG] === true;
+}
+
 export interface Size {
   width: number;
   height: number;
