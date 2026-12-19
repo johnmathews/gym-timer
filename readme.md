@@ -64,7 +64,7 @@ E2e tests import `test` and `expect` from `tests/fixtures.ts`, whose `page.goto`
 - [Presets](docs/presets.md): on-device preset storage, cycling, editing and test seeding
 - [Slider scales](docs/slider-scales.md): the value steps used by the Work, Rest and Repeat pickers
 - [Wake lock](docs/wake-lock.md): keeping the screen on during a workout
-- [Orientation lock](docs/orientation.md): holding portrait or landscape on phones that cannot lock the screen
+- [Orientation lock](docs/orientation.md): holding portrait or landscape on phones that cannot lock the screen (switched off; the phone turns the app itself)
 
 ## Presets
 

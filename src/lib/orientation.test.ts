@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { get } from "svelte/store";
 import {
+  ORIENTATION_LOCK_ENABLED,
+  ORIENTATION_LOCK_TEST_FLAG,
   ORIENTATION_STORAGE_KEY,
+  orientationLockEnabled,
   contentRotation,
   displayedOrientation,
   loadOrientationLock,
@@ -27,6 +30,26 @@ function memoryStorage(initial: Record<string, string> = {}) {
     data,
   };
 }
+
+describe("orientationLockEnabled", () => {
+  it("is switched off, so the phone turns the app itself", () => {
+    expect(ORIENTATION_LOCK_ENABLED).toBe(false);
+    expect(orientationLockEnabled({})).toBe(false);
+  });
+
+  it("is on when the test flag is set", () => {
+    expect(orientationLockEnabled({ [ORIENTATION_LOCK_TEST_FLAG]: true })).toBe(true);
+  });
+
+  it("ignores a test flag that is not exactly true", () => {
+    expect(orientationLockEnabled({ [ORIENTATION_LOCK_TEST_FLAG]: "true" })).toBe(false);
+    expect(orientationLockEnabled({ [ORIENTATION_LOCK_TEST_FLAG]: 1 })).toBe(false);
+  });
+
+  it("reads the global scope by default", () => {
+    expect(orientationLockEnabled()).toBe(false);
+  });
+});
 
 describe("rotationFor", () => {
   it("does not rotate with no lock", () => {

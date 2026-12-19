@@ -18,14 +18,14 @@
 
 ## Key Files
 - `src/lib/timer.ts` — timer logic (stores, pure functions, sound effects)
-- `src/lib/orientation.ts` — orientation lock: rotation choice, pointer/rect mapping into the rotated frame, `timer-orientation` storage
+- `src/lib/orientation.ts` — orientation lock, switched off by `ORIENTATION_LOCK_ENABLED = false` (code kept): rotation choice, pointer/rect mapping into the rotated frame, `timer-orientation` storage
 - `src/lib/presetStore.ts` — on-device presets: `loadPresets()` / `savePresets()` (localStorage) plus pure add/update/rename/remove/move operations
 - `src/lib/components/` — ConfigCard, RulerPicker, CountdownDisplay, TotalTimeDisplay, PhaseHeader, VolumeControl, FullscreenButton, PresetBar, PresetSheet, PresetList (reorder screen), KeyboardShortcuts, OrientationButton
 - `src/routes/+page.svelte` — main page (layout, state, circular icon buttons, wake lock)
 - `src/lib/timer.test.ts` — 136 unit tests
 - `src/lib/presetStore.test.ts` — 51 preset store unit tests
-- `src/lib/orientation.test.ts` — 22 orientation unit tests
-- `tests/timer.test.ts` — 179 e2e tests (Playwright)
+- `src/lib/orientation.test.ts` — 26 orientation unit tests
+- `tests/timer.test.ts` — 183 e2e tests (Playwright)
 - `tests/fixtures.ts` — the `test`/`expect` every e2e test imports; its `page.goto`/`page.reload` wait for hydration
 - `docs/` — detailed docs (timer engine, audio, slider scales, wake lock, design, presets, orientation)
 
@@ -40,6 +40,7 @@
 
 ## Layout and Orientation
 - The app lives in `.viewport-root`, a size container named `app` that the orientation lock can turn 90°; see `docs/orientation.md`
+- The orientation lock is switched off: the phone turns the app itself and no orientation button shows. E2e tests of the lock turn it on with `enableOrientationLock(page)`
 - `.viewport-root` never scrolls: screens scroll in `.viewport-scroller`, and fixed overlays (sheet, reorder list, shortcuts) sit beside it
 - Write breakpoints as `@container app (...)`, sizes as `cqw`/`cqh`, insets as `var(--safe-*)`; never `@media` widths, `vw`/`vh` or `env(safe-area-inset-*)`
 - Read pointer positions with `pointerInContent(e)` (and boxes with `toContentRect`), never raw `clientX`/`clientY`
